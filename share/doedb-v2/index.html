@@ -4,20 +4,29 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Databases · DoeDB</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="workspace.css">
 <script defer src="workspace.js"></script>
 </head>
 <body>
-<header><div class="bar"><a class="brand" href="?"><span aria-hidden="true">D</span>DoeDB</a><a href="../">Classic interface</a></div></header>
+<header><div class="bar"><a class="brand" href="?"><img src="doe.svg" width="42" height="42" alt="">DoeDB</a><a href="../">Classic interface</a></div></header>
 <main>
 <nav aria-label="Breadcrumb" id="trail"></nav>
-<h1 tabindex="-1"></h1>
-<p id="identity"></p>
+<div class="heading"><h1></h1><p id="identity"></p></div>
 <form id="open" hidden><label for="database">Open a database by name</label><div class="fields"><input id="database" required placeholder="Database name" spellcheck="false" autocapitalize="none"><button>Open database</button></div></form>
-<section aria-labelledby="section"><h2 id="section"></h2><p id="status" role="status">Loading…</p><div id="inspector" hidden>
+<div id="panes">
+<section aria-labelledby="section">
+<div class="pane-header"><h2 id="section"></h2><p id="status" role="status">Loading…</p></div>
+<button id="jump" hidden>Jump to inspector</button>
+<div id="results"></div>
+</section>
+<section id="detail" aria-labelledby="detail-title" hidden>
+<div class="pane-header"><h2 id="detail-title" tabindex="-1">JSON inspector</h2><p id="detail-status">Select a document to inspect its JSON.</p></div>
+<div id="inspector" hidden>
 <label for="field">Inspect a top-level field</label>
 <select id="field" aria-controls="document-json"><option>Entire document</option></select>
 </div>
-<div id="results"></div></section>
+<div id="detail-results"></div></section>
+</div>
 <noscript>Enable JavaScript to browse databases.</noscript>
 </main></body></html>
