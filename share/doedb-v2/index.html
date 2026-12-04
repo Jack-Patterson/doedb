@@ -14,6 +14,16 @@
 <nav aria-label="Breadcrumb" id="trail"></nav>
 <div class="heading"><h1></h1><p id="identity"></p></div>
 <form id="open" hidden><label for="database">Open a database by name</label><div class="fields"><input id="database" required placeholder="Database name" spellcheck="false" autocapitalize="none"><button>Open database</button></div></form>
+<form id="signin" method="post" action="../../_session" aria-labelledby="signin-title" hidden>
+<h2 id="signin-title">Sign in to this workspace</h2>
+<div class="credentials">
+<label>Username<input id="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+<label>Password<input id="password" type="password" autocomplete="current-password" required></label>
+<button type="submit">Sign in</button>
+</div>
+<p id="signin-status" aria-live="polite"></p>
+<a href="../#/login">Sign in through the classic interface</a>
+</form>
 <div id="panes">
 <section aria-labelledby="section">
 <div class="pane-header"><h2 id="section"></h2><p id="status" role="status">Loading…</p></div>

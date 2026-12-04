@@ -4,7 +4,7 @@ The existing /_utils/ entry serves Fauxton. DoeDB pins v1.3.6 in rebar.config.sc
 
 | Classic feature | Source under app/addons | V2 coverage |
 | --- | --- | --- |
-| Session login, logout, admin creation and password changes | auth | Reuses the session cookie and links guests to classic login |
+| Session login, logout, admin creation and password changes | auth | In-place cookie sign-in preserves the database, page, document and field URL. Classic sign-in is also available. |
 | Database directory, paging, jump by name, metadata, create, delete and partitioned databases | databases | Server directory, key-based paging and direct open |
 | Document lists, global and partition navigation, JSON editor, create, copy, delete, attachment handling and revision browser | documents | Global list, paging, read-only JSON, top-level field inspection and revision |
 | Changes feed and design document metadata | documents/routes-documents.js | Classic |

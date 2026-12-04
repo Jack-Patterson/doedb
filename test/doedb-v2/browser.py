@@ -2,6 +2,7 @@
 import json
 import os
 from pathlib import Path
+from urllib.parse import urlencode
 from playwright.sync_api import sync_playwright, expect
 
 base = os.environ["DOE_TEST_URL"].rstrip("/")
@@ -9,6 +10,48 @@ evidence = Path(os.environ["DOE_SCREENSHOTS"])
 evidence.mkdir(parents=True, exist_ok=True)
 with sync_playwright() as runtime:
     browser = runtime.chromium.launch(executable_path=os.getenv("CHROMIUM"))
+    special = 'sensor/"α"&+#<tag>'
+    field_url = (base + "/_utils/v2/?db=project&from=field-note%2F30&doc=field-note%2F30#"
+                 + urlencode({"field": special}))
+    member = browser.new_context(viewport={"width": 360, "height": 740}, color_scheme="dark")
+    entry = member.new_page()
+    entry.goto(field_url)
+    signin = entry.get_by_role("form", name="Sign in to this workspace")
+    expect(signin).to_be_visible()
+    expect(entry.locator("#document-json")).to_have_count(0)
+    assert entry.evaluate("document.documentElement.scrollWidth === innerWidth")
+    entry.screenshot(path=evidence / "signin-mobile.png")
+    username = signin.get_by_label("Username")
+    password = signin.get_by_label("Password")
+    submit = signin.get_by_role("button", name="Sign in", exact=True)
+    username.fill(os.environ["DOE_TEST_USER"])
+    password.fill("incorrect-fixture-password")
+
+    def check_pending(route):
+        expect(submit).to_be_disabled()
+        expect(signin).to_contain_text("Signing in…")
+        route.continue_()
+
+    entry.route(base + "/_session", check_pending, times=1)
+    with entry.expect_response(lambda r: r.url == base + "/_session" and r.request.method == "POST") as failed:
+        submit.click()
+    assert failed.value.status == 401
+    expect(signin).to_contain_text("Username or password is incorrect")
+    expect(password).to_be_empty()
+    expect(entry).to_have_url(field_url)
+    expect(entry.locator("#document-json")).to_have_count(0)
+
+    password.fill(os.environ["DOE_TEST_PASSWORD"])
+    with entry.expect_response(lambda r: r.url == base + "/_session" and r.request.method == "POST") as success:
+        password.press("Enter")
+    assert success.value.ok
+    expect(entry.get_by_text("Signed in as " + os.environ["DOE_TEST_USER"])).to_be_visible()
+    expect(entry.locator("#field")).to_have_value(special)
+    assert list(json.loads(entry.locator("#document-json").inner_text())) == [special]
+    expect(entry).to_have_url(field_url)
+    expect(signin).to_be_hidden()
+    member.close()
+
     context = browser.new_context(viewport={"width": 1160, "height": 780})
     page = context.new_page()
     page.goto(base + "/_utils/v2/")
@@ -21,6 +64,7 @@ with sync_playwright() as runtime:
     page.goto(base + "/_utils/v2/")
     expect(page.get_by_text("Signed in as " + os.environ["DOE_TEST_USER"])).to_be_visible()
     expect(page.get_by_role("status")).to_contain_text("Directory access is restricted")
+    expect(page.locator("#signin")).to_be_hidden()
     page.screenshot(path=evidence / "directory.png")
 
     def open_database(name):
@@ -102,6 +146,7 @@ with sync_playwright() as runtime:
     expect(page.locator("#detail-status")).to_contain_text("does not have access")
     expect(page.locator("#document-json")).to_have_count(0)
     expect(page.locator("#field")).to_be_hidden()
+    expect(page.locator("#signin")).to_be_hidden()
     page.set_viewport_size({"width": 1160, "height": 780})
     with page.expect_response(lambda r: "/_all_dbs" in r.url) as directory:
         page.get_by_role("link", name="Classic interface").click()
