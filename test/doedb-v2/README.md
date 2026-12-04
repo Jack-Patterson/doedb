@@ -43,3 +43,19 @@ Create document `precision` with this body using a client that preserves 64-bit 
 ```json
 {"numbers":{"bounds":[9223372036854775807,{"low":-9223372036854775808}],"unsafe":9007199254740993,"text":"9007199254740993","s":"s1"}}
 ```
+
+The optional one-time code uses the server's cookie-session TOTP contract. For the
+browser test, provision a second ordinary member of project with default TOTP
+parameters and supply DOE_TOTP_USER, DOE_TOTP_PASSWORD and DOE_TOTP_KEY (Base32).
+Keep the fixture secrets outside the checkout.
+
+With server-wide `require_valid_user`, the server can require authentication
+before it serves V2 HTML, CSS or JavaScript. In that configuration the guest form
+can only render after the server permits the static asset request.
+
+In `tenant/_metadata`, also PUT a document named `repeated` using the raw JSON
+body `{"9":1,"2":2,"x":{"3":0,"1":1,"dup":1,"dup":2},"x":4}`.
+The test checks integer-like field order in the served document. A separate
+formatter fixture covers both levels of repeated names even if ingestion
+normalizes them. Selecting a repeated field shows every occurrence returned
+by the server.

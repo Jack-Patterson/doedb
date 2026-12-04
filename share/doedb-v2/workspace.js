@@ -47,15 +47,26 @@ async function read(path) {
 // native parser still handles keys, escapes, arrays, objects and whitespace.
 const jsonTokens = /"(?:\\.|[^"\\])*"(\s*:)?|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/g;
 function parseDocumentPage(text) {
+  // Unique non-index keys keep JSON.parse from collapsing duplicates or
+  // moving integer-like names ahead of earlier members.
+  let position = 0;
   return JSON.parse(text.replace(jsonTokens, (token, keySuffix) => {
-    if (keySuffix) return token;
+    if (keySuffix) return '"k' + position++ + ':' + token.slice(1);
     return token.startsWith('"') ? '"s' + token.slice(1) : '"' + token + '"';
   }));
 }
 
+function originalKey(key) {
+  return key.slice(key.indexOf(":") + 1);
+}
+
+function firstMember(object, name) {
+  return Object.entries(object).find(([key]) => originalKey(key) === name)?.[1];
+}
+
 function formatDocument(value) {
   return JSON.stringify(value, null, 2).replace(jsonTokens, (token, keySuffix) => {
-    if (keySuffix) return token;
+    if (keySuffix) return '"' + originalKey(token);
     return token.startsWith('"s') ? '"' + token.slice(2) : token.slice(1, -1);
   });
 }
@@ -107,11 +118,16 @@ function inspectDocument(record) {
   const select = document.querySelector("#field");
   const pre = document.createElement("pre");
   pre.id = "document-json";
+  pre.tabIndex = 0;
+  pre.setAttribute("role", "region");
+  pre.setAttribute("aria-label", "Document JSON");
   detailResults.append(pre);
   const jump = document.querySelector("#jump");
   jump.hidden = false;
   jump.addEventListener("click", () => document.querySelector("#detail-title").focus());
-  const keys = Object.keys(record);
+  const members = Object.entries(record);
+  const keys = [...new Set(members.map(([key]) => originalKey(key)))];
+  const revision = firstMember(record, "_rev");
   for (const key of keys) {
     // JSON quoting keeps empty keys, control characters and literal quotes distinguishable.
     select.add(new Option(JSON.stringify(key), key));
@@ -119,13 +135,15 @@ function inspectDocument(record) {
 
   function showField() {
     const key = new URLSearchParams(location.hash.slice(1)).get("field");
-    const hasField = key !== null && Object.hasOwn(record, key);
+    const hasField = key !== null && keys.includes(key);
     select.selectedIndex = 0;
     if (hasField) select.selectedIndex = keys.indexOf(key) + 1;
-    pre.textContent = formatDocument(hasField ? {[key]: record[key]} : record);
+    pre.textContent = formatDocument(hasField
+      ? Object.fromEntries(members.filter(([encoded]) => originalKey(encoded) === key))
+      : record);
     detailStatus.textContent = key !== null && !hasField
       ? "This field is unavailable. Showing the entire document."
-      : "Revision " + record._rev.slice(1);
+      : "Revision " + revision.slice(1);
   }
 
   select.addEventListener("change", () => {
@@ -142,6 +160,11 @@ signin.addEventListener("submit", async event => {
   const submit = signin.querySelector("button");
   if (submit.disabled) return;
   const password = signin.querySelector("#password");
+  const token = signin.querySelector("#token");
+  const body = new URLSearchParams({name: signin.querySelector("#username").value, password: password.value});
+  if (token.value.trim()) body.set("token", token.value.trim());
+  password.value = "";
+  token.value = "";
   const message = signin.querySelector("#signin-status");
   submit.disabled = true;
   message.textContent = "Signing in…";
@@ -149,12 +172,11 @@ signin.addEventListener("submit", async event => {
     const response = await fetch(new URL("../../_session", location.href), {
       method: "POST", mode: "same-origin", credentials: "same-origin", redirect: "error",
       cache: "no-store", headers: {Accept: "application/json"},
-      body: new URLSearchParams({name: signin.querySelector("#username").value, password: password.value})
+      body
     });
     if (response.status === 401) {
-      message.textContent = "Username or password is incorrect. Try again.";
+      message.textContent = "Sign-in failed. Check your credentials and try again.";
     } else if (response.ok && (await response.json()).ok === true) {
-      password.value = "";
       location.reload();
       return;
     } else {
@@ -163,7 +185,6 @@ signin.addEventListener("submit", async event => {
   } catch {
     message.textContent = "Sign-in could not be completed. Try again or use the classic interface.";
   }
-  password.value = "";
   submit.disabled = false;
   password.focus();
 });
@@ -211,9 +232,10 @@ async function load() {
     try {
       const selection = new URLSearchParams({key: JSON.stringify(doc), include_docs: "true"});
       const response = await request(path + selection);
-      const {rows} = parseDocumentPage(await response.text());
-      if (!rows[0]?.doc) throw Object.assign(new Error(), {status: 404});
-      inspectDocument(rows[0].doc);
+      const rows = firstMember(parseDocumentPage(await response.text()), "rows");
+      const record = rows[0] && firstMember(rows[0], "doc");
+      if (!record) throw Object.assign(new Error(), {status: 404});
+      inspectDocument(record);
     } catch (error) {
       showError(error, detailStatus, detailResults);
     }

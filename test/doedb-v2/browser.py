@@ -1,8 +1,11 @@
 """Read-only browser smoke test. See README.md for the disposable fixture."""
+import base64
+import hmac
 import json
+import time
 import os
 from pathlib import Path
-from urllib.parse import urlencode
+from urllib.parse import parse_qs, urlencode
 from playwright.sync_api import sync_playwright, expect
 
 base = os.environ["DOE_TEST_URL"].rstrip("/")
@@ -36,7 +39,7 @@ with sync_playwright() as runtime:
     with entry.expect_response(lambda r: r.url == base + "/_session" and r.request.method == "POST") as failed:
         submit.click()
     assert failed.value.status == 401
-    expect(signin).to_contain_text("Username or password is incorrect")
+    expect(signin).to_contain_text("Check your credentials")
     expect(password).to_be_empty()
     expect(entry).to_have_url(field_url)
     expect(entry.locator("#document-json")).to_have_count(0)
@@ -45,12 +48,42 @@ with sync_playwright() as runtime:
     with entry.expect_response(lambda r: r.url == base + "/_session" and r.request.method == "POST") as success:
         password.press("Enter")
     assert success.value.ok
+    assert any(cookie["name"] == "AuthSession" for cookie in member.cookies())
+    assert "token" not in parse_qs(success.value.request.post_data, keep_blank_values=True)
     expect(entry.get_by_text("Signed in as " + os.environ["DOE_TEST_USER"])).to_be_visible()
     expect(entry.locator("#field")).to_have_value(special)
     assert list(json.loads(entry.locator("#document-json").inner_text())) == [special]
     expect(entry).to_have_url(field_url)
     expect(signin).to_be_hidden()
     member.close()
+
+    two_factor = browser.new_context()
+    protected = two_factor.new_page()
+    protected.goto(field_url)
+    form = protected.get_by_role("form", name="Sign in to this workspace")
+    form.get_by_label("Username").fill(os.environ["DOE_TOTP_USER"])
+    secret_input = form.get_by_label("Password")
+    code_input = form.get_by_label("One-time code (optional)")
+    secret_input.fill(os.environ["DOE_TOTP_PASSWORD"])
+    code_input.fill("invalid")
+    form.get_by_role("button", name="Sign in", exact=True).click()
+    expect(form).to_contain_text("Check your credentials")
+    expect(secret_input).to_be_empty()
+    expect(code_input).to_be_empty()
+    expect(protected).to_have_url(field_url)
+    # Default CouchDB TOTP configuration uses SHA-1, 30-second steps and six digits.
+    counter = (int(time.time()) // 30).to_bytes(8, "big")
+    digest = hmac.digest(base64.b32decode(os.environ["DOE_TOTP_KEY"]), counter, "sha1")
+    offset = digest[-1] & 15
+    value = int.from_bytes(digest[offset:offset + 4], "big") & 0x7fffffff
+    secret_input.fill(os.environ["DOE_TOTP_PASSWORD"])
+    code_input.fill(f"{value % 1000000:06d}")
+    code_input.press("Enter")
+    expect(protected.locator("#field")).to_have_value(special)
+    expect(protected).to_have_url(field_url)
+    expect(protected.get_by_text("Signed in as " + os.environ["DOE_TOTP_USER"])).to_be_visible()
+    assert any(cookie["name"] == "AuthSession" for cookie in two_factor.cookies())
+    two_factor.close()
 
     context = browser.new_context(viewport={"width": 1160, "height": 780})
     page = context.new_page()
@@ -108,6 +141,19 @@ with sync_playwright() as runtime:
     expect(output).to_contain_text('"_id"')
     page.go_back()
     expect(output).to_have_text(json.dumps({"numbers": values}, indent=2))
+
+    # A maintained wire fixture also exercises inputs normalized by some servers.
+    duplicate_json = '{"9":1,"2":2,"x":{"3":0,"1":1,"dup":1,"dup":2},"x":4}'
+    formatted = page.evaluate("wire => formatDocument(parseDocumentPage(wire))", duplicate_json)
+    assert "".join(formatted.split()) == duplicate_json
+    page.locator("#field").focus()
+    page.keyboard.press("Tab")
+    expect(output).to_be_focused()
+
+    page.get_by_role("link", name="repeated", exact=True).click()
+    expect(output).to_contain_text('"repeated"')
+    ordered = json.loads(output.inner_text(), object_pairs_hook=list)
+    assert [key for key, _ in ordered if key in ("9", "2")] == ["9", "2"]
 
     open_database("project")
     expect(page.locator("li")).to_have_count(30)
