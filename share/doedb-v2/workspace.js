@@ -6,6 +6,9 @@ const doc = params.get("doc");
 const cursor = params.get("from");
 const statusLine = document.querySelector("#status");
 const results = document.querySelector("#results");
+const detail = document.querySelector("#detail");
+const detailStatus = document.querySelector("#detail-status");
+const detailResults = document.querySelector("#detail-results");
 const title = document.querySelector("h1");
 const catalog = db === null;
 const pageSize = 30;
@@ -38,10 +41,14 @@ function list(names) {
   const ul = document.createElement("ul");
   for (const name of names.slice(0, pageSize)) {
     const li = document.createElement("li");
-    li.append(link(name, route(catalog ? {db: name} : {db, doc: name})));
+    const row = link(name, route(catalog ? {db: name} : {db, doc: name, from: names[0]}));
+    if (!catalog && name === doc) row.setAttribute("aria-current", "page");
+    li.append(row);
     ul.append(li);
   }
   results.append(ul);
+  const current = ul.querySelector("[aria-current]");
+  if (current) ul.scrollTop = current.getBoundingClientRect().top - ul.getBoundingClientRect().top - ul.clientHeight / 2;
   if (names.length > pageSize) {
     const next = {from: names[pageSize]};
     if (!catalog) next.db = db;
@@ -67,16 +74,20 @@ form.addEventListener("submit", event => {
 form.addEventListener("input", event => event.target.setCustomValidity(""));
 const trail = document.querySelector("#trail");
 trail.append(catalog ? "Workspace" : link("Databases", "?"));
-if (!catalog && doc !== null) trail.append(" / ", link(db, route({db})));
-title.textContent = catalog ? "Databases" : doc ?? db;
-document.title = title.textContent + " · DoeDB";
-document.querySelector("#section").textContent = catalog ? "Server directory" : doc === null ? "Documents" : "Document JSON";
+if (!catalog && doc !== null) trail.append(" / ", link("Document list", route(cursor === null ? {db} : {db, from: cursor})));
+title.textContent = catalog ? "Databases" : db;
+document.title = (doc ?? title.textContent) + " · DoeDB";
+document.querySelector("#section").textContent = catalog ? "Server directory" : "Documents";
+if (!catalog) document.querySelector("#panes").className = "split";
 
 function inspectDocument(record) {
   const select = document.querySelector("#field");
   const pre = document.createElement("pre");
   pre.id = "document-json";
-  results.append(pre);
+  detailResults.append(pre);
+  const jump = document.querySelector("#jump");
+  jump.hidden = false;
+  jump.addEventListener("click", () => document.querySelector("#detail-title").focus());
   const keys = Object.keys(record);
   for (const key of keys) {
     // JSON quoting keeps empty keys, control characters and literal quotes distinguishable.
@@ -89,7 +100,7 @@ function inspectDocument(record) {
     select.selectedIndex = 0;
     if (hasField) select.selectedIndex = keys.indexOf(key) + 1;
     pre.textContent = JSON.stringify(hasField ? {[key]: record[key]} : record, null, 2);
-    statusLine.textContent = key !== null && !hasField
+    detailStatus.textContent = key !== null && !hasField
       ? "This field is unavailable. Showing the entire document."
       : "Revision " + record._rev;
   }
@@ -118,34 +129,53 @@ async function load() {
     return;
   }
   const query = new URLSearchParams({limit: String(pageSize + 1)});
-  if (cursor !== null) query.set("startkey", JSON.stringify(cursor));
-  try {
-    if (catalog) {
-      list(await read("_all_dbs?" + query));
-    } else {
-      const path = encodeURIComponent(db) + "/_all_docs?";
-      if (doc === null) {
+  const start = cursor ?? doc;
+  if (start !== null) query.set("startkey", JSON.stringify(start));
+  const path = encodeURIComponent(db) + "/_all_docs?";
+  async function loadList() {
+    try {
+      if (catalog) {
+        list(await read("_all_dbs?" + query));
+      } else {
         const page = await read(path + query);
         list(page.rows.map(row => row.id));
-      } else {
-        const selection = new URLSearchParams({key: JSON.stringify(doc), include_docs: "true"});
-        const {rows} = await read(path + selection);
-        if (!rows[0]?.doc) throw Object.assign(new Error(), {status: 404});
-        inspectDocument(rows[0].doc);
+        detail.hidden = false;
       }
+    } catch (error) {
+      showError(error, statusLine, results);
     }
-  } catch (error) {
-    if ([401, 403].includes(error.status)) {
-      statusLine.textContent = catalog
-        ? "Directory access is restricted. Enter the name of a database you have access to."
-        : "This session does not have access to this resource.";
-      if (!signedIn) results.append(link("Sign in through the classic interface", "../#/login"));
-    } else if (error.status === 404) {
-      statusLine.textContent = doc === null ? "Database not found." : "Database or document not found.";
-    } else {
-      statusLine.textContent = "The server could not complete this request.";
-      results.append(link("Try again", location.href));
+  }
+
+  async function loadDocument() {
+    detail.hidden = false;
+    statusLine.removeAttribute("role");
+    detailStatus.setAttribute("role", "status");
+    document.querySelector("#detail-title").textContent = doc;
+    detailStatus.textContent = "Loading document…";
+    try {
+      const selection = new URLSearchParams({key: JSON.stringify(doc), include_docs: "true"});
+      const {rows} = await read(path + selection);
+      if (!rows[0]?.doc) throw Object.assign(new Error(), {status: 404});
+      inspectDocument(rows[0].doc);
+    } catch (error) {
+      showError(error, detailStatus, detailResults);
     }
+  }
+
+  await Promise.all([loadList(), !catalog && doc !== null && loadDocument()]);
+}
+
+function showError(error, message, container) {
+  if ([401, 403].includes(error.status)) {
+    message.textContent = catalog
+      ? "Directory access is restricted. Enter the name of a database you have access to."
+      : "This session does not have access to this resource.";
+    if (!signedIn) container.append(link("Sign in through the classic interface", "../#/login"));
+  } else if (error.status === 404) {
+    message.textContent = container === detailResults ? "Database or document not found." : "Database not found.";
+  } else {
+    message.textContent = "The server could not complete this request.";
+    container.append(link("Try again", location.href));
   }
 }
 load();
