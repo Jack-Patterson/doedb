@@ -142,6 +142,10 @@ endif
 .PHONY: fauxton
 # target: fauxton - Build Fauxton web UI
 fauxton: share/www
+ifeq ($(with_fauxton), true)
+	@mkdir -p share/www/v2
+	@cp share/doedb-v2/* share/www/v2/
+endif
 
 
 .PHONY: escriptize
