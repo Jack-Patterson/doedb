@@ -93,6 +93,13 @@ create_user(UsersUrl, Name, Password, Roles) ->
     ]),
     {ok, 201, _, _} = test_request:put(Url, [?CONTENT_JSON, ?AUTH], Body).
 
+invalid_admin_role_context_test() ->
+    Req = #httpd{
+        path_parts = [<<"example">>, <<"_view_cleanup">>],
+        user_ctx = #user_ctx{name = <<"operator">>, roles = undefined}
+    },
+    ?assertError(function_clause, chttpd_auth_request:authorize_request(Req)).
+
 all_test_() ->
     {
         "chttpd security tests",
@@ -105,6 +112,8 @@ all_test_() ->
                 fun setup/0,
                 fun teardown/1,
                 [
+                    fun should_separate_member_access_from_catalog_access/1,
+                    fun should_allow_named_db_admin_view_cleanup/1,
                     fun should_allow_admin_db_compaction/1,
                     fun should_allow_valid_password_to_create_user/1,
                     fun should_disallow_invalid_password_to_create_user/1,
@@ -149,6 +158,38 @@ security_object_validate_test_() ->
             }
         }
     }.
+
+should_separate_member_access_from_catalog_access([Url, _UsersUrl]) ->
+    ?_test(begin
+        BaseUrl = filename:dirname(Url),
+        {ok, 200, Headers, _} = test_request:post(
+            BaseUrl ++ "/_session",
+            [{"Content-Type", "application/x-www-form-urlencoded"}],
+            "name=" ++ ?TEST_MEMBER ++ "&password=" ++ ?TEST_MEMBER_PASS
+        ),
+        SetCookie = proplists:get_value(<<"set-cookie">>, Headers),
+        [Session | _] = binary:split(SetCookie, <<";">>),
+        Auth = [{cookie, Session}],
+        {ok, 200, _, _} = test_request:get(Url, Auth),
+        {ok, 401, _, Body} = test_request:get(BaseUrl ++ "/_all_dbs", Auth),
+        {Error} = ?JSON_DECODE(Body),
+        ?assertEqual(<<"unauthorized">>, couch_util:get_value(<<"error">>, Error))
+    end).
+
+should_allow_named_db_admin_view_cleanup([Url, _UsersUrl]) ->
+    ?_test(begin
+        Security =
+            {[
+                {<<"admins">>, {[{<<"names">>, [<<?TEST_ADMIN>>]}]}},
+                {<<"members">>, {[{<<"roles">>, [<<?TEST_MEMBER>>]}]}}
+            ]},
+        {ok, 200, _, _} = test_request:put(
+            Url ++ "/_security", [?CONTENT_JSON, ?AUTH], jiffy:encode(Security)
+        ),
+        {ok, 202, _, _} = test_request:post(
+            Url ++ "/_view_cleanup", [?CONTENT_JSON, ?TEST_ADMIN_AUTH], ""
+        )
+    end).
 
 should_allow_admin_db_compaction([Url, _UsersUrl]) ->
     ?_assertEqual(

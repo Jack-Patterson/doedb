@@ -29,6 +29,7 @@
     is_idle/1,
 
     is_admin/1,
+    is_security_admin/2,
     check_is_admin/1,
     check_is_member/1,
 
@@ -738,8 +739,7 @@ is_admin(#db{user_ctx = UserCtx} = Db) ->
         true ->
             true;
         false ->
-            {Admins} = get_admins(Db),
-            is_authorized(UserCtx, Admins)
+            is_security_admin(UserCtx, get_security(Db))
     end.
 
 is_member(#db{user_ctx = UserCtx} = Db) ->
@@ -798,8 +798,9 @@ security_error_type(#user_ctx{name = null}) ->
 security_error_type(#user_ctx{name = _}) ->
     forbidden.
 
-get_admins(#db{security = SecProps}) ->
-    couch_util:get_value(<<"admins">>, SecProps, {[]}).
+is_security_admin(#user_ctx{} = UserCtx, {SecProps}) ->
+    {Admins} = couch_util:get_value(<<"admins">>, SecProps, {[]}),
+    is_authorized(UserCtx, Admins).
 
 get_members(#db{security = SecProps}) ->
     % we fallback to readers here for backwards compatibility
