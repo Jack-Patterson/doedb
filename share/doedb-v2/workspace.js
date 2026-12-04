@@ -113,15 +113,48 @@ function inspectDocument(record) {
   showField();
 }
 
-let signedIn = false;
+const signin = document.querySelector("#signin");
+signin.addEventListener("submit", async event => {
+  event.preventDefault();
+  const submit = signin.querySelector("button");
+  if (submit.disabled) return;
+  const password = signin.querySelector("#password");
+  const message = signin.querySelector("#signin-status");
+  submit.disabled = true;
+  message.textContent = "Signing in…";
+  try {
+    const response = await fetch(new URL("../../_session", location.href), {
+      method: "POST", mode: "same-origin", credentials: "same-origin", redirect: "error",
+      cache: "no-store", headers: {Accept: "application/json"},
+      body: new URLSearchParams({name: signin.querySelector("#username").value, password: password.value})
+    });
+    if (response.status === 401) {
+      message.textContent = "Username or password is incorrect. Try again.";
+    } else if (response.ok && (await response.json()).ok === true) {
+      password.value = "";
+      location.reload();
+      return;
+    } else {
+      throw new Error();
+    }
+  } catch {
+    message.textContent = "Sign-in could not be completed. Try again or use the classic interface.";
+  }
+  password.value = "";
+  submit.disabled = false;
+  password.focus();
+});
+
+let guest = false;
 
 async function load() {
   const identity = document.querySelector("#identity");
   try {
     const {userCtx} = await read("_session");
-    signedIn = Boolean(userCtx.name);
-    identity.textContent = signedIn ? "Signed in as " + userCtx.name : "Browsing as a guest";
-  } catch {
+    guest = userCtx.name === null;
+    identity.textContent = !guest ? "Signed in as " + userCtx.name : "Browsing as a guest";
+  } catch (error) {
+    guest = error.status === 401;
     identity.textContent = "Session details unavailable";
   }
   if (!catalog && !validDatabase(db)) {
@@ -170,7 +203,7 @@ function showError(error, message, container) {
     message.textContent = catalog
       ? "Directory access is restricted. Enter the name of a database you have access to."
       : "This session does not have access to this resource.";
-    if (!signedIn) container.append(link("Sign in through the classic interface", "../#/login"));
+    if (guest) signin.hidden = false;
   } else if (error.status === 404) {
     message.textContent = container === detailResults ? "Database or document not found." : "Database not found.";
   } else {
