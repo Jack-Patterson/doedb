@@ -25,6 +25,15 @@
 <p id="signin-status" aria-live="polite"></p>
 <a href="../#/login">Sign in through the classic interface</a>
 </form>
+<details id="explain" hidden>
+<summary>Explain query</summary>
+<p>Inspect the proposed Mango index plan. Explaining a query does not run it or measure latency.</p>
+<label for="query">Mango query JSON</label>
+<textarea id="query" rows="4" autocomplete="off" spellcheck="false" placeholder='{"selector": {}}'></textarea>
+<button id="plan" type="button">Explain query</button>
+<p id="plan-status" aria-live="polite"></p>
+<div id="plan-results"></div>
+</details>
 <div id="panes">
 <section aria-labelledby="section">
 <div class="pane-header"><h2 id="section"></h2><p id="status" role="status">Loading…</p></div>
