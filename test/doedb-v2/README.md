@@ -6,7 +6,7 @@ The existing /_utils/ entry serves Fauxton. DoeDB pins v1.3.6 in rebar.config.sc
 | --- | --- | --- |
 | Session login, logout, admin creation and password changes | auth | Reuses the session cookie and links guests to classic login |
 | Database directory, paging, jump by name, metadata, create, delete and partitioned databases | databases | Server directory, key-based paging and direct open |
-| Document lists, global and partition navigation, JSON editor, create, copy, delete, attachment handling and revision browser | documents | Global list, paging, read-only JSON and revision |
+| Document lists, global and partition navigation, JSON editor, create, copy, delete, attachment handling and revision browser | documents | Global list, paging, read-only JSON, top-level field inspection and revision |
 | Changes feed and design document metadata | documents/routes-documents.js | Classic |
 | Create, edit and query map/reduce views | documents/routes-index-editor.js | Classic |
 | Mango selectors, index creation and find | documents/routes-mango.js | Classic |
@@ -26,7 +26,7 @@ Fauxton's databases/routes.js maps the empty route and index.html to allDatabase
 
 ## Verification
 
-After a Fauxton-enabled build, open /_utils/v2/. The additive assets are copied by make fauxton. The browser check uses an isolated server with default directory permissions and a non-admin account. Give this account membership in project and empty. Restrict private to another named account. Keep missing-database absent. Seed project with exactly 33 documents named field-note/00 through field-note/32. Install Python Playwright in the test environment and select Chromium with CHROMIUM if using a system installation.
+After a Fauxton-enabled build, open /_utils/v2/. The additive assets are copied by make fauxton. The browser check uses an isolated server with default directory permissions and a non-admin account. Give this account membership in project and empty. Restrict private to another named account. Keep missing-database absent. Seed project with exactly 33 documents named field-note/00 through field-note/32. On field-note/30, include a top-level key named `sensor/"α"&+#<tag>` with a nested object containing a literal markup-like string and a newline. Field selection is recorded in the URL fragment for reload and history navigation. Install Python Playwright in the test environment and select Chromium with CHROMIUM if using a system installation.
 
 ```sh
 DOE_TEST_URL=http://127.0.0.1:15984 DOE_SCREENSHOTS=/tmp/doedb-screens \

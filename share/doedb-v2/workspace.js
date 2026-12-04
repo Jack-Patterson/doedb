@@ -72,6 +72,36 @@ title.textContent = catalog ? "Databases" : doc ?? db;
 document.title = title.textContent + " · DoeDB";
 document.querySelector("#section").textContent = catalog ? "Server directory" : doc === null ? "Documents" : "Document JSON";
 
+function inspectDocument(record) {
+  const select = document.querySelector("#field");
+  const pre = document.createElement("pre");
+  pre.id = "document-json";
+  results.append(pre);
+  const keys = Object.keys(record);
+  for (const key of keys) {
+    // JSON quoting keeps empty keys, control characters and literal quotes distinguishable.
+    select.add(new Option(JSON.stringify(key), key));
+  }
+
+  function showField() {
+    const key = new URLSearchParams(location.hash.slice(1)).get("field");
+    const hasField = key !== null && Object.hasOwn(record, key);
+    select.selectedIndex = 0;
+    if (hasField) select.selectedIndex = keys.indexOf(key) + 1;
+    pre.textContent = JSON.stringify(hasField ? {[key]: record[key]} : record, null, 2);
+    statusLine.textContent = key !== null && !hasField
+      ? "This field is unavailable. Showing the entire document."
+      : "Revision " + record._rev;
+  }
+
+  select.addEventListener("change", () => {
+    location.hash = select.selectedIndex === 0 ? "" : new URLSearchParams({field: select.value}).toString();
+  });
+  window.addEventListener("hashchange", showField);
+  document.querySelector("#inspector").hidden = false;
+  showField();
+}
+
 let signedIn = false;
 
 async function load() {
@@ -101,10 +131,7 @@ async function load() {
         const selection = new URLSearchParams({key: JSON.stringify(doc), include_docs: "true"});
         const {rows} = await read(path + selection);
         if (!rows[0]?.doc) throw Object.assign(new Error(), {status: 404});
-        const pre = document.createElement("pre");
-        pre.textContent = JSON.stringify(rows[0].doc, null, 2);
-        results.append(pre);
-        statusLine.textContent = "Revision " + rows[0].doc._rev;
+        inspectDocument(rows[0].doc);
       }
     }
   } catch (error) {
