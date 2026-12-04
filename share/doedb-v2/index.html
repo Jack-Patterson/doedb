@@ -14,6 +14,10 @@
 <h1 tabindex="-1"></h1>
 <p id="identity"></p>
 <form id="open" hidden><label for="database">Open a database by name</label><div class="fields"><input id="database" required placeholder="Database name" spellcheck="false" autocapitalize="none"><button>Open database</button></div></form>
-<section aria-labelledby="section"><h2 id="section"></h2><p id="status" role="status">Loading…</p><div id="results"></div></section>
+<section aria-labelledby="section"><h2 id="section"></h2><p id="status" role="status">Loading…</p><div id="inspector" hidden>
+<label for="field">Inspect a top-level field</label>
+<select id="field" aria-controls="document-json"><option>Entire document</option></select>
+</div>
+<div id="results"></div></section>
 <noscript>Enable JavaScript to browse databases.</noscript>
 </main></body></html>
