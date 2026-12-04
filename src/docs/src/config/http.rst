@@ -256,6 +256,13 @@ HTTP Server Options
             [chttpd]
             admin_only_all_dbs = true
 
+        With the default setting, a signed-in database member can open an
+        authorized database directly. Fauxton's database landing page requests
+        the server-wide catalog, so opening that page requires a server admin.
+        Setting this option to ``false`` makes the catalog available to any
+        caller allowed by the server's authentication settings and exposes
+        database names across the server.
+
     .. config:option:: server_header_versions :: Whether to send version info Server header
 
         .. versionadded:: 3.4

@@ -122,10 +122,14 @@ require_admin(Req) ->
     ok = couch_httpd:verify_is_server_admin(Req),
     Req.
 
-require_db_admin(#httpd{path_parts = [DbName | _], user_ctx = Ctx} = Req) ->
+require_db_admin(
+    #httpd{path_parts = [DbName | _], user_ctx = #user_ctx{roles = Roles} = Ctx} = Req
+) when
+    is_list(Roles)
+->
     Sec = fabric:get_security(DbName, [{user_ctx, Ctx}]),
 
-    case is_db_admin(Ctx, Sec) of
+    case couch_db:is_security_admin(Ctx, Sec) of
         true -> Req;
         false -> throw({unauthorized, <<"You are not a server or db admin.">>})
     end.
@@ -134,28 +138,6 @@ require_authenticated_user(#httpd{user_ctx = #user_ctx{name = null}}) ->
     throw({unauthorized, <<"You are not an authenticated user">>});
 require_authenticated_user(#httpd{} = Req) ->
     Req.
-
-is_db_admin(#user_ctx{name = UserName, roles = UserRoles}, {Security}) ->
-    {Admins} = couch_util:get_value(<<"admins">>, Security, {[]}),
-    Names = couch_util:get_value(<<"names">>, Admins, []),
-    Roles = couch_util:get_value(<<"roles">>, Admins, []),
-    case check_security(roles, UserRoles, [<<"_admin">> | Roles]) of
-        true -> true;
-        false -> check_security(names, UserName, Names)
-    end.
-
-check_security(roles, [], _) ->
-    false;
-check_security(roles, UserRoles, Roles) ->
-    UserRolesSet = ordsets:from_list(UserRoles),
-    RolesSet = ordsets:from_list(Roles),
-    not ordsets:is_disjoint(UserRolesSet, RolesSet);
-check_security(names, _, []) ->
-    false;
-check_security(names, null, _) ->
-    false;
-check_security(names, UserName, Names) ->
-    lists:member(UserName, Names).
 
 maybe_admin_only_dbs(Req) ->
     case config:get_boolean("chttpd", "admin_only_all_dbs", true) of
