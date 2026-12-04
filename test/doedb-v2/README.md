@@ -1,0 +1,37 @@
+# DoeDB interface inventory and browser check
+
+The existing /_utils/ entry serves Fauxton. DoeDB pins v1.3.6 in rebar.config.script. The source inventory below follows the default add-ons in settings.json.default.json at Fauxton commit 6a9f4e00e27b51ace3d7bfff022c07da4cd8f356. Only the landing and navigation flows described under verification were exercised in a browser.
+
+| Classic feature | Source under app/addons | V2 coverage |
+| --- | --- | --- |
+| Session login, logout, admin creation and password changes | auth | Reuses the session cookie and links guests to classic login |
+| Database directory, paging, jump by name, metadata, create, delete and partitioned databases | databases | Server directory, key-based paging and direct open |
+| Document lists, global and partition navigation, JSON editor, create, copy, delete, attachment handling and revision browser | documents | Global list, paging, read-only JSON and revision |
+| Changes feed and design document metadata | documents/routes-documents.js | Classic |
+| Create, edit and query map/reduce views | documents/routes-index-editor.js | Classic |
+| Mango selectors, index creation and find | documents/routes-mango.js | Classic |
+| Search index creation, editing and search queries | search | Classic |
+| Database security roles, members and administrators | permissions | Classic |
+| Replication form, jobs and status | replication | Classic |
+| Active task list and task details | activetasks | Classic |
+| Single-node and cluster setup | setup | Classic |
+| Membership, per-node configuration and CORS | cluster, config, cors | Classic |
+| Installation checks | verifyinstall | Classic |
+| Documentation and news | documentation, news | Classic |
+| Navigation, notifications, API links and shared controls | fauxton, components | Classic link, native links and status messages |
+
+## Ordinary-account landing
+
+Fauxton's databases/routes.js maps the empty route and index.html to allDatabases with the fx_loggedIn role. databases/actions.js init starts loading, reads the global list, then populates rows and fetches details. An error in that first read rejects the promise before the rows update. chttpd_auth_request.erl makes directory access administrator-only by default. Database membership can independently allow a named database's documents. The browser test checks the denied directory response after classic login. V2 labels this denial and leaves the direct-open form usable. A successful directory lists names returned by the server, without asserting membership.
+
+## Verification
+
+After a Fauxton-enabled build, open /_utils/v2/. The additive assets are copied by make fauxton. The browser check uses an isolated server with default directory permissions and a non-admin account. Give this account membership in project and empty. Restrict private to another named account. Keep missing-database absent. Seed project with exactly 33 documents named field-note/00 through field-note/32. Install Python Playwright in the test environment and select Chromium with CHROMIUM if using a system installation.
+
+```sh
+DOE_TEST_URL=http://127.0.0.1:15984 DOE_SCREENSHOTS=/tmp/doedb-screens \
+DOE_TEST_USER=reader DOE_TEST_PASSWORD="$fixture_password" CHROMIUM=/usr/bin/chromium \
+python test/doedb-v2/browser.py
+```
+
+The test enters as a guest, signs in using the classic form, returns to V2, opens a known database, pages to a slash-containing document ID and reads its JSON. It checks narrow dark-mode overflow, denied access, empty and missing databases, and the original classic entry. Screenshots go to DOE_SCREENSHOTS.

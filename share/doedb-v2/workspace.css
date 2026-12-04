@@ -1,0 +1,28 @@
+:root {color-scheme:light dark;--bg:#f6f7f3;--panel:#fff;--text:#192c2a;--muted:#50645f;--line:#cbd5cf;--accent:#075f50;--tint:#e1eee8;font:16px/1.55 system-ui,sans-serif}
+@media(prefers-color-scheme:dark){:root{--bg:#14201e;--panel:#1d2d29;--text:#edf4ee;--muted:#b4c7bd;--line:#40574d;--accent:#8ee3c9;--tint:#263f36}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text)}
+header{background:var(--panel);border-bottom:1px solid var(--line)}
+.bar,main{width:min(58rem,calc(100% - 2.5rem));margin:auto}
+.bar,.fields{display:flex;align-items:center;gap:.75rem}
+.bar{min-height:4.4rem;justify-content:space-between}
+a{color:var(--accent);text-underline-offset:.22em}
+.brand{display:flex;align-items:center;gap:.6rem;font-weight:750;font-size:1.25rem;text-decoration:none;color:var(--text)}
+.brand span{display:grid;place-items:center;width:2rem;height:2rem;border-radius:.6rem;background:var(--accent);color:var(--panel);font-family:Georgia,serif}
+main{padding:2.6rem 0 4rem;overflow-wrap:anywhere}
+nav,#identity,#status{color:var(--muted)}
+h1{font:500 clamp(2.4rem,7vw,4rem)/1.1 Georgia,serif;letter-spacing:-.04em;margin:1.1rem 0 .45rem}
+h2,label{font-size:1.05rem;font-weight:650}
+#identity{margin:0 0 2rem}
+form,section{padding:clamp(1rem,3vw,1.7rem);border:1px solid var(--line);border-radius:.8rem;margin:1rem 0;background:var(--panel)}
+form{background:var(--tint)}
+.fields{margin-top:.65rem}
+input,button{padding:.65rem 1rem;font:inherit;border-radius:.4rem}
+input{min-width:0;flex:1;border:1px solid var(--muted);background:var(--panel);color:var(--text)}
+button{border:0;background:var(--accent);color:var(--panel);cursor:pointer;font-weight:650}
+h2{margin:0}
+ul{list-style:none;margin:0;padding:0}
+li a{display:block;padding:.8rem .25rem;border-top:1px solid var(--line)}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font:.9rem/1.6 monospace}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+@media(max-width:32rem){.fields{align-items:stretch;flex-direction:column}main{padding-top:1.4rem}}

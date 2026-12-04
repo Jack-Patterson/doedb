@@ -138,6 +138,9 @@ endif
 .PHONY: fauxton
 # target: fauxton - Build Fauxton web UI
 fauxton: share\www
+ifeq ($(with_fauxton), true)
+	@xcopy share\doedb-v2\* share\www\v2\ /I /Y
+endif
 
 
 ################################################################################
