@@ -105,6 +105,114 @@ with sync_playwright() as runtime:
         page.get_by_label("Open a database by name").fill(name)
         page.get_by_role("button", name="Open database").click()
 
+    open_database("project")
+    panel = page.locator("#explain")
+    expect(panel).to_be_visible()
+    assert not panel.evaluate("el => el.open")
+    panel.locator("summary").focus()
+    page.keyboard.press("Enter")
+    editor = panel.get_by_label("Mango query JSON")
+    button = panel.get_by_role("button", name="Explain query")
+    endpoint = base + "/project/_explain"
+    sent = []
+    page.on("request", lambda req: sent.append(req.post_data) if req.url == endpoint else None)
+    assert panel.locator("#plan-status").evaluate(
+        'el => el.checkVisibility() && el.getAttribute("aria-live") === "polite"')
+    editor.fill("{")
+    button.click()
+    expect(panel.get_by_text("Enter valid JSON to explain this query.")).to_be_visible()
+    assert not sent
+    query = '{ "selector": { "reading": {"$gt":9007199254740993}, "title":"Weather observation" } }'
+    editor.fill(query)
+    assert not sent
+    with page.expect_response(lambda r: r.url == endpoint) as plan:
+        button.click()
+    assert plan.value.ok and sent == [query]
+    actual = plan.value.json()
+    expect(panel.locator("#plan-status")).to_contain_text(actual["index"]["name"])
+    panel.get_by_text("Raw plan JSON", exact=True).click()
+    raw = panel.get_by_role("region", name="Raw plan JSON")
+    assert raw.text_content() == plan.value.text()
+    assert "9007199254740993" in raw.text_content()
+    for mode, width in [("dark", 360), ("light", 1160)]:
+        page.emulate_media(color_scheme=mode)
+        page.set_viewport_size({"width": width, "height": 780})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        panel.screenshot(path=evidence / f"explain-{mode}.png")
+    # Controlled planner shapes supplement the real server response above.
+    for fixture, expected in [
+        (None, "No selected index"),
+        ({"index": None, "index_candidates": []}, "No selected index"),
+        ({"index": {"name": "chosen"}, "covering": False, "index_candidates": [
+            {"index": {"name": "other"}, "analysis": {
+                "covering": True, "reasons": [{"name": "field_mismatch"}]}}]}, "Covering: no"),
+    ]:
+        page.route(endpoint, lambda route: route.fulfill(json=fixture) if fixture is not None
+                   else route.fulfill(content_type="application/json", body="null"))
+        button.click()
+        expect(panel.locator("#plan-status")).to_contain_text(expected)
+        if expected == "Covering: no":
+            expect(panel.get_by_text("other · Covering: yes — field_mismatch")).to_be_visible()
+        page.unroute(endpoint)
+    shared = {"ddoc": "_design/shared", "name": "by-reading"}
+    mixed = {"index": {**shared, "type": "json"}, "index_candidates": [
+        {"index": {**shared, "type": kind}} for kind in ("text", "nouveau")]}
+    page.route(endpoint, lambda route: route.fulfill(json=mixed))
+    button.click()
+    expect(panel.locator("#plan-status")).to_have_text("Selected index: _design/shared · by-reading (json)")
+    expect(panel.get_by_role("listitem")).to_have_text([
+        "_design/shared · by-reading (text)", "_design/shared · by-reading (nouveau)"])
+    page.unroute(endpoint)
+    editor.fill('{"selector": 7}')
+    with page.expect_response(lambda r: r.url == endpoint) as rejected:
+        button.click()
+    assert rejected.value.status == 400
+    expect(panel.locator("#plan-status")).to_have_text("The server rejected this Mango query.")
+    editor.fill(query)
+    denied = context.request.post(base + "/private/_explain", data=query,
+                                  headers={"Content-Type": "application/json"})
+    assert denied.status in (401, 403)
+    page.route(endpoint, lambda route: route.fulfill(status=403, body="private fixture detail"))
+    button.click()
+    expect(panel.locator("#plan-status")).to_have_text("This session cannot explain queries here.")
+    assert not panel.locator("#plan-results").inner_text()
+    page.unroute(endpoint)
+    held = []
+    page.route(endpoint, lambda route: held.append(route))
+    with page.expect_request(lambda r: r.url == endpoint):
+        button.click()
+    expect(panel.locator("#plan-status")).to_have_text("Requesting a plan…")
+    expect(button).to_be_focused()
+    expect(button).to_have_attribute("aria-disabled", "true")
+    submitted = len(sent)
+    page.keyboard.press("Enter")
+    page.keyboard.press("Space")
+    editor.fill("{}")
+    assert len(sent) == submitted and len(held) == 1
+    expect(panel.locator("#plan-status")).to_be_empty()
+    held.pop().fulfill(json={"index": {"name": "stale"}})
+    expect(button).to_be_enabled()
+    with page.expect_request(lambda r: r.url == endpoint):
+        button.click()
+    open_database("private")
+    held.pop().abort()
+    page.unroute(endpoint)
+    expect(page.locator("#status")).to_contain_text("does not have access")
+    expect(panel).to_be_hidden()
+
+    open_database("plan-pair")
+    panel.locator("summary").click()
+    editor.fill('{"selector":{"reading":{"$gt":0}},"fields":["reading"]}')
+    with page.expect_response(lambda r: r.url == base + "/plan-pair/_explain") as pair:
+        button.press("Enter")
+    assert pair.value.ok
+    expect(button).to_be_focused()
+    expect(panel.locator("#plan-status")).to_have_text("Selected index: _design/alpha · by-reading (json) · Covering: yes")
+    expect(panel.get_by_text("_design/beta · by-reading (json) · Covering: yes — alphabetically_comes_after")).to_be_visible()
+    expect(panel.get_by_text("_all_docs (special) — unfavored_type", exact=True)).to_be_visible()
+    panel.get_by_text("Raw plan JSON", exact=True).click()
+    assert raw.text_content() == pair.value.text()
+
     # A plugin may accept punctuation outside the stock database naming rules.
     # The unmodified fixture server decides the outcome for this uncreated name.
     with page.expect_response(lambda r: r.url == base + "/Tenant%2FA%3Fb%23c/_all_docs?limit=31") as unusual:
@@ -179,6 +287,8 @@ with sync_playwright() as runtime:
     expect(selected).to_have_attribute("aria-current", "page")
     jump = page.get_by_role("button", name="Jump to inspector")
     page.locator("#trail a").last.focus()
+    page.keyboard.press("Tab")
+    expect(page.locator("#explain > summary")).to_be_focused()
     page.keyboard.press("Tab")
     expect(jump).to_be_focused()
     page.keyboard.press("Enter")

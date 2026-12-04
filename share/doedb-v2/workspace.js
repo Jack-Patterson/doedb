@@ -192,9 +192,11 @@ signin.addEventListener("submit", async event => {
 let guest = false;
 
 async function load() {
+  let signedIn = false;
   const identity = document.querySelector("#identity");
   try {
     const {userCtx} = await read("_session");
+    signedIn = typeof userCtx.name === "string" && userCtx.name.length > 0;
     guest = userCtx.name === null;
     identity.textContent = !guest ? "Signed in as " + userCtx.name : "Browsing as a guest";
   } catch (error) {
@@ -217,6 +219,7 @@ async function load() {
         const page = await read(path + query);
         list(page.rows.map(row => row.id));
         detail.hidden = false;
+        if (signedIn) enableExplain();
       }
     } catch (error) {
       showError(error, statusLine, results);
@@ -258,3 +261,106 @@ function showError(error, message, container) {
   }
 }
 load();
+
+function enableExplain() {
+  const panel = document.querySelector("#explain");
+  const query = document.querySelector("#query");
+  const submit = document.querySelector("#plan");
+  const status = document.querySelector("#plan-status");
+  const output = document.querySelector("#plan-results");
+  let pending;
+  panel.hidden = false;
+
+  function reset() {
+    pending?.abort();
+    pending = null;
+    submit.removeAttribute("aria-disabled");
+    output.replaceChildren();
+    status.textContent = "";
+  }
+  query.addEventListener("input", reset);
+  panel.addEventListener("toggle", () => { if (!panel.open) reset(); });
+  window.addEventListener("pagehide", () => {
+    reset();
+    query.value = "";
+    panel.open = false;
+  });
+
+  submit.addEventListener("click", async () => {
+    if (pending) return;
+    reset();
+    const body = query.value;
+    try {
+      JSON.parse(body);
+    } catch {
+      status.textContent = "Enter valid JSON to explain this query.";
+      query.focus();
+      return;
+    }
+    const controller = new AbortController();
+    pending = controller;
+    submit.setAttribute("aria-disabled", "true");
+    status.textContent = "Requesting a plan…";
+    try {
+      const response = await fetch(new URL("../../" + encodeURIComponent(db) + "/_explain", location.href), {
+        method: "POST", mode: "same-origin", credentials: "same-origin", redirect: "error",
+        cache: "no-store", headers: {"Content-Type": "application/json", Accept: "application/json"},
+        body, signal: controller.signal
+      });
+      if (!response.ok) throw Object.assign(new Error(), {status: response.status});
+      const wire = await response.text();
+      if (pending !== controller) return;
+      const plan = JSON.parse(wire);
+      const selected = indexLabel(plan?.index);
+      const summary = selected ? "Selected index: " + selected : "No selected index was reported.";
+      status.textContent = summary + coveringFlag(plan);
+      const alternatives = Array.isArray(plan?.index_candidates) ? plan.index_candidates : [];
+      const list = document.createElement("ul");
+      for (const candidate of alternatives) {
+        const item = document.createElement("li");
+        const analysis = candidate?.analysis;
+        const reasons = Array.isArray(analysis?.reasons)
+          ? analysis.reasons.map(reason => reason?.name).filter(name => typeof name === "string") : [];
+        item.textContent = (indexLabel(candidate?.index) ?? "Unnamed index") + coveringFlag(analysis)
+          + (reasons.length ? " — " + reasons.join(", ") : "");
+        list.append(item);
+      }
+      if (list.childElementCount) {
+        const heading = document.createElement("h3");
+        heading.textContent = "Alternative indexes";
+        output.append(heading, list);
+      }
+      const raw = document.createElement("details");
+      const label = document.createElement("summary");
+      label.textContent = "Raw plan JSON";
+      const pre = document.createElement("pre");
+      pre.tabIndex = 0;
+      pre.setAttribute("role", "region");
+      pre.setAttribute("aria-label", "Raw plan JSON");
+      pre.textContent = wire;
+      raw.append(label, pre);
+      output.append(raw);
+    } catch (error) {
+      if (pending !== controller) return;
+      status.textContent = [401, 403].includes(error.status)
+        ? "This session cannot explain queries here."
+        : error.status === 400 ? "The server rejected this Mango query."
+        : "The server could not provide a plan.";
+    } finally {
+      if (pending === controller) {
+        pending = null;
+        submit.removeAttribute("aria-disabled");
+      }
+    }
+  });
+}
+
+function coveringFlag(value) {
+  return typeof value?.covering === "boolean" ? " · Covering: " + (value.covering ? "yes" : "no") : "";
+}
+
+function indexLabel(index) {
+  if (typeof index?.name !== "string") return null;
+  const name = typeof index.ddoc === "string" ? index.ddoc + " · " + index.name : index.name;
+  return typeof index.type === "string" && index.type ? name + " (" + index.type + ")" : name;
+}

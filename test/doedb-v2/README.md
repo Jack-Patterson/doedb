@@ -9,7 +9,7 @@ The existing /_utils/ entry serves Fauxton. DoeDB pins v1.3.6 in rebar.config.sc
 | Document lists, global and partition navigation, JSON editor, create, copy, delete, attachment handling and revision browser | documents | Global list, paging, read-only JSON, top-level field inspection and revision |
 | Changes feed and design document metadata | documents/routes-documents.js | Classic |
 | Create, edit and query map/reduce views | documents/routes-index-editor.js | Classic |
-| Mango selectors, index creation and find | documents/routes-mango.js | Classic |
+| Mango selectors, index creation and find | documents/routes-mango.js | Read-only Explain query for signed-in members of an accessible database |
 | Search index creation, editing and search queries | search | Classic |
 | Database security roles, members and administrators | permissions | Classic |
 | Replication form, jobs and status | replication | Classic |
@@ -59,3 +59,10 @@ The test checks integer-like field order in the served document. A separate
 formatter fixture covers both levels of repeated names even if ingestion
 normalizes them. Selecting a repeated field shows every occurrence returned
 by the server.
+
+The Explain query browser check compares the posted text and raw response, including a 64-bit integer, exercises planner summary variants, and checks denial on an unrelated database. It captures a 360 px dark panel and a desktop light panel.
+
+For the same-name planner fixture, grant the ordinary reader membership in
+`plan-pair`. As the fixture administrator, POST to `/plan-pair/_index` with
+`{"ddoc":"alpha","name":"by-reading","index":{"fields":["reading"]}}`, then
+repeat with `"ddoc":"beta"`. The database needs no sample documents.
