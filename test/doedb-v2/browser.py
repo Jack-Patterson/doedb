@@ -116,6 +116,8 @@ with sync_playwright() as runtime:
     endpoint = base + "/project/_explain"
     sent = []
     page.on("request", lambda req: sent.append(req.post_data) if req.url == endpoint else None)
+    assert panel.locator("#plan-status").evaluate(
+        'el => el.checkVisibility() && el.getAttribute("aria-live") === "polite"')
     editor.fill("{")
     button.click()
     expect(panel.get_by_text("Enter valid JSON to explain this query.")).to_be_visible()
@@ -171,7 +173,13 @@ with sync_playwright() as runtime:
     with page.expect_request(lambda r: r.url == endpoint):
         button.click()
     expect(panel.locator("#plan-status")).to_have_text("Requesting a plan…")
+    expect(button).to_be_focused()
+    expect(button).to_have_attribute("aria-disabled", "true")
+    submitted = len(sent)
+    page.keyboard.press("Enter")
+    page.keyboard.press("Space")
     editor.fill("{}")
+    assert len(sent) == submitted and len(held) == 1
     expect(panel.locator("#plan-status")).to_be_empty()
     held.pop().fulfill(json={"index": {"name": "stale"}})
     expect(button).to_be_enabled()
@@ -182,6 +190,19 @@ with sync_playwright() as runtime:
     page.unroute(endpoint)
     expect(page.locator("#status")).to_contain_text("does not have access")
     expect(panel).to_be_hidden()
+
+    open_database("plan-pair")
+    panel.locator("summary").click()
+    editor.fill('{"selector":{"reading":{"$gt":0}},"fields":["reading"]}')
+    with page.expect_response(lambda r: r.url == base + "/plan-pair/_explain") as pair:
+        button.press("Enter")
+    assert pair.value.ok
+    expect(button).to_be_focused()
+    expect(panel.locator("#plan-status")).to_have_text("Selected index: _design/alpha · by-reading · Covering: yes")
+    expect(panel.get_by_text("_design/beta · by-reading · Covering: yes — alphabetically_comes_after")).to_be_visible()
+    expect(panel.get_by_text("_all_docs — unfavored_type", exact=True)).to_be_visible()
+    panel.get_by_text("Raw plan JSON", exact=True).click()
+    assert raw.text_content() == pair.value.text()
 
     # A plugin may accept punctuation outside the stock database naming rules.
     # The unmodified fixture server decides the outcome for this uncreated name.

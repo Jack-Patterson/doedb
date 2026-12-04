@@ -274,7 +274,7 @@ function enableExplain() {
   function reset() {
     pending?.abort();
     pending = null;
-    submit.disabled = false;
+    submit.removeAttribute("aria-disabled");
     output.replaceChildren();
     status.textContent = "";
   }
@@ -287,6 +287,7 @@ function enableExplain() {
   });
 
   submit.addEventListener("click", async () => {
+    if (pending) return;
     reset();
     const body = query.value;
     try {
@@ -298,7 +299,7 @@ function enableExplain() {
     }
     const controller = new AbortController();
     pending = controller;
-    submit.disabled = true;
+    submit.setAttribute("aria-disabled", "true");
     status.textContent = "Requesting a plan…";
     try {
       const response = await fetch(new URL("../../" + encodeURIComponent(db) + "/_explain", location.href), {
@@ -310,8 +311,8 @@ function enableExplain() {
       const wire = await response.text();
       if (pending !== controller) return;
       const plan = JSON.parse(wire);
-      const summary = typeof plan?.index?.name === "string"
-        ? "Selected index: " + plan.index.name : "No selected index was reported.";
+      const selected = indexLabel(plan?.index);
+      const summary = selected ? "Selected index: " + selected : "No selected index was reported.";
       status.textContent = summary + coveringFlag(plan);
       const alternatives = Array.isArray(plan?.index_candidates) ? plan.index_candidates : [];
       const list = document.createElement("ul");
@@ -320,7 +321,7 @@ function enableExplain() {
         const analysis = candidate?.analysis;
         const reasons = Array.isArray(analysis?.reasons)
           ? analysis.reasons.map(reason => reason?.name).filter(name => typeof name === "string") : [];
-        item.textContent = (candidate?.index?.name ?? "Unnamed index") + coveringFlag(analysis)
+        item.textContent = (indexLabel(candidate?.index) ?? "Unnamed index") + coveringFlag(analysis)
           + (reasons.length ? " — " + reasons.join(", ") : "");
         list.append(item);
       }
@@ -348,7 +349,7 @@ function enableExplain() {
     } finally {
       if (pending === controller) {
         pending = null;
-        submit.disabled = false;
+        submit.removeAttribute("aria-disabled");
       }
     }
   });
@@ -356,4 +357,9 @@ function enableExplain() {
 
 function coveringFlag(value) {
   return typeof value?.covering === "boolean" ? " · Covering: " + (value.covering ? "yes" : "no") : "";
+}
+
+function indexLabel(index) {
+  if (typeof index?.name !== "string") return null;
+  return typeof index.ddoc === "string" ? index.ddoc + " · " + index.name : index.name;
 }

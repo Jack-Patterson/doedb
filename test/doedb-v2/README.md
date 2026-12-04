@@ -61,3 +61,8 @@ normalizes them. Selecting a repeated field shows every occurrence returned
 by the server.
 
 The Explain query browser check compares the posted text and raw response, including a 64-bit integer, exercises planner summary variants, and checks denial on an unrelated database. It captures a 360 px dark panel and a desktop light panel.
+
+For the same-name planner fixture, grant the ordinary reader membership in
+`plan-pair`. As the fixture administrator, POST to `/plan-pair/_index` with
+`{"ddoc":"alpha","name":"by-reading","index":{"fields":["reading"]}}`, then
+repeat with `"ddoc":"beta"`. The database needs no sample documents.
