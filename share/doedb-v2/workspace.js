@@ -361,5 +361,6 @@ function coveringFlag(value) {
 
 function indexLabel(index) {
   if (typeof index?.name !== "string") return null;
-  return typeof index.ddoc === "string" ? index.ddoc + " · " + index.name : index.name;
+  const name = typeof index.ddoc === "string" ? index.ddoc + " · " + index.name : index.name;
+  return typeof index.type === "string" && index.type ? name + " (" + index.type + ")" : name;
 }

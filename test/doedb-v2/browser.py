@@ -154,6 +154,15 @@ with sync_playwright() as runtime:
         if expected == "Covering: no":
             expect(panel.get_by_text("other · Covering: yes — field_mismatch")).to_be_visible()
         page.unroute(endpoint)
+    shared = {"ddoc": "_design/shared", "name": "by-reading"}
+    mixed = {"index": {**shared, "type": "json"}, "index_candidates": [
+        {"index": {**shared, "type": kind}} for kind in ("text", "nouveau")]}
+    page.route(endpoint, lambda route: route.fulfill(json=mixed))
+    button.click()
+    expect(panel.locator("#plan-status")).to_have_text("Selected index: _design/shared · by-reading (json)")
+    expect(panel.get_by_role("listitem")).to_have_text([
+        "_design/shared · by-reading (text)", "_design/shared · by-reading (nouveau)"])
+    page.unroute(endpoint)
     editor.fill('{"selector": 7}')
     with page.expect_response(lambda r: r.url == endpoint) as rejected:
         button.click()
@@ -198,9 +207,9 @@ with sync_playwright() as runtime:
         button.press("Enter")
     assert pair.value.ok
     expect(button).to_be_focused()
-    expect(panel.locator("#plan-status")).to_have_text("Selected index: _design/alpha · by-reading · Covering: yes")
-    expect(panel.get_by_text("_design/beta · by-reading · Covering: yes — alphabetically_comes_after")).to_be_visible()
-    expect(panel.get_by_text("_all_docs — unfavored_type", exact=True)).to_be_visible()
+    expect(panel.locator("#plan-status")).to_have_text("Selected index: _design/alpha · by-reading (json) · Covering: yes")
+    expect(panel.get_by_text("_design/beta · by-reading (json) · Covering: yes — alphabetically_comes_after")).to_be_visible()
+    expect(panel.get_by_text("_all_docs (special) — unfavored_type", exact=True)).to_be_visible()
     panel.get_by_text("Raw plan JSON", exact=True).click()
     assert raw.text_content() == pair.value.text()
 
