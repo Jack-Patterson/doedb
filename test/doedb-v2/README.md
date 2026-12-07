@@ -66,3 +66,8 @@ For the same-name planner fixture, grant the ordinary reader membership in
 `plan-pair`. As the fixture administrator, POST to `/plan-pair/_index` with
 `{"ddoc":"alpha","name":"by-reading","index":{"fields":["reading"]}}`, then
 repeat with `"ddoc":"beta"`. The database needs no sample documents.
+
+For the scan fixture, create `scope-fixture?partitioned=true`, grant the ordinary
+reader membership, and POST `{"index":{"fields":["reading"]},"name":"by-reading"}`
+to its `_index` endpoint. No documents are required. The browser requests a
+descending plan for the north partition and checks the reported bounds.

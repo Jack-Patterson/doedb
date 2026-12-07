@@ -162,6 +162,7 @@ with sync_playwright() as runtime:
     expect(panel.locator("#plan-status")).to_have_text("Selected index: _design/shared · by-reading (json)")
     expect(panel.get_by_role("listitem")).to_have_text([
         "_design/shared · by-reading (text)", "_design/shared · by-reading (nouveau)"])
+    expect(panel.get_by_role("heading", name="Planned scan")).to_have_count(0)
     page.unroute(endpoint)
     editor.fill('{"selector": 7}')
     with page.expect_response(lambda r: r.url == endpoint) as rejected:
@@ -212,6 +213,26 @@ with sync_playwright() as runtime:
     expect(panel.get_by_text("_all_docs (special) — unfavored_type", exact=True)).to_be_visible()
     panel.get_by_text("Raw plan JSON", exact=True).click()
     assert raw.text_content() == pair.value.text()
+
+    open_database("scope-fixture")
+    panel.locator("summary").click()
+    page.set_viewport_size({"width": 360, "height": 740})
+    editor.fill('{"partition":"north","selector":{"reading":{"$gte":9007199254740993,'
+                '"$lte":9223372036854775807}},"sort":[{"reading":"desc"}]}')
+    button.press("Enter")
+    expect(panel.locator("dt")).to_have_text(["Partition", "Start key", "End key", "Direction"])
+    expect(panel.locator("dd")).to_have_text([
+        '"north"', '[ 9223372036854775807, "<MAX>" ]', '[ 9007199254740993 ]', '"rev"'])
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    panel.screenshot(path=evidence / "planned-scan-mobile.png")
+    scope_endpoint = base + "/scope-fixture/_explain"
+    partial = '{"mrargs":{"partition":null,"end_key":[1.00e+09]}}'
+    page.route(scope_endpoint, lambda route: route.fulfill(content_type="application/json", body=partial))
+    button.press("Enter")
+    expect(panel.locator("dt")).to_have_text(["Partition", "End key"])
+    expect(panel.locator("dd")).to_have_text(["null", "[ 1.00e+09 ]"])
+    page.unroute(scope_endpoint)
+    page.set_viewport_size({"width": 1160, "height": 780})
 
     # A plugin may accept punctuation outside the stock database naming rules.
     # The unmodified fixture server decides the outcome for this uncreated name.
