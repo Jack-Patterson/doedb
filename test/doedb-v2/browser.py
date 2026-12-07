@@ -231,6 +231,21 @@ with sync_playwright() as runtime:
     button.press("Enter")
     expect(panel.locator("dt")).to_have_text(["Partition", "End key"])
     expect(panel.locator("dd")).to_have_text(["null", "[ 1.00e+09 ]"])
+    # Fail the optional formatter once, entirely inside the browser.
+    page.evaluate("""() => {
+        const original = formatDocument;
+        formatDocument = () => {
+            formatDocument = original;
+            throw new Error("synthetic formatter failure");
+        };
+    }""")
+    partial = '{"index":{"name":"fixture"},"mrargs":{"end_key":[1.00e+09]}}'
+    button.press("Enter")
+    expect(panel.locator("#plan-status")).to_have_text("Selected index: fixture")
+    expect(panel.get_by_text("Scan summary unavailable.", exact=False)).to_be_visible()
+    expect(panel.get_by_role("heading", name="Planned scan")).to_have_count(0)
+    panel.get_by_text("Raw plan JSON", exact=True).click()
+    assert raw.text_content() == partial
     page.unroute(scope_endpoint)
     page.set_viewport_size({"width": 1160, "height": 780})
 

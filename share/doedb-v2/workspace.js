@@ -314,7 +314,15 @@ function enableExplain() {
       const selected = indexLabel(plan?.index);
       const summary = selected ? "Selected index: " + selected : "No selected index was reported.";
       status.textContent = summary + coveringFlag(plan);
-      if (plan?.mrargs) showScanArguments(wire, output);
+      if (plan?.mrargs) {
+        try {
+          showScanArguments(wire, output);
+        } catch {
+          const note = document.createElement("p");
+          note.textContent = "Scan summary unavailable. See Raw plan JSON for the reported arguments.";
+          output.append(note);
+        }
+      }
       const alternatives = Array.isArray(plan?.index_candidates) ? plan.index_candidates : [];
       const list = document.createElement("ul");
       for (const candidate of alternatives) {
