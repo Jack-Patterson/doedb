@@ -222,7 +222,7 @@ with sync_playwright() as runtime:
     button.press("Enter")
     expect(panel.locator("dt")).to_have_text(["Partition", "Start key", "End key", "Direction"])
     expect(panel.locator("dd")).to_have_text([
-        '"north"', '[ 9223372036854775807, "<MAX>" ]', '[ 9007199254740993 ]', '"rev"'])
+        '"north"', '[9223372036854775807,"<MAX>"]', '[9007199254740993]', '"rev"'])
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     panel.screenshot(path=evidence / "planned-scan-mobile.png")
     scope_endpoint = base + "/scope-fixture/_explain"
@@ -230,7 +230,23 @@ with sync_playwright() as runtime:
     page.route(scope_endpoint, lambda route: route.fulfill(content_type="application/json", body=partial))
     button.press("Enter")
     expect(panel.locator("dt")).to_have_text(["Partition", "End key"])
-    expect(panel.locator("dd")).to_have_text(["null", "[ 1.00e+09 ]"])
+    expect(panel.locator("dd")).to_have_text(["null", "[1.00e+09]"])
+    partial = json.dumps({"mrargs": {"partition": "x" * 160, "start_key": ["a  b"], "end_key": ["a b"]}})
+    button.press("Enter")
+    expect(panel.locator("dt")).to_have_text(["Partition", "Start key", "End key"])
+    bounds = panel.locator("dd code")
+    widths = []
+    for i, bound in enumerate(('["a  b"]', '["a b"]'), start=1):
+        code = bounds.nth(i)
+        assert code.text_content() == bound
+        widths.append(code.evaluate("""el => {
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            return range.getBoundingClientRect().width;
+        }"""))
+    assert widths[0] > widths[1] + 1, f"Collapsed scan-key spaces: {widths}"
+    assert bounds.first.evaluate("el => el.getClientRects().length > 1")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     # Fail the optional formatter once, entirely inside the browser.
     page.evaluate("""() => {
         const original = formatDocument;

@@ -64,8 +64,8 @@ function firstMember(object, name) {
   return Object.entries(object).find(([key]) => originalKey(key) === name)?.[1];
 }
 
-function formatDocument(value) {
-  return JSON.stringify(value, null, 2).replace(jsonTokens, (token, keySuffix) => {
+function formatDocument(value, indent = 2) {
+  return JSON.stringify(value, null, indent).replace(jsonTokens, (token, keySuffix) => {
     if (keySuffix) return '"' + originalKey(token);
     return token.startsWith('"s') ? '"' + token.slice(2) : token.slice(1, -1);
   });
@@ -378,6 +378,7 @@ function showScanArguments(wire, output) {
   const args = firstMember(parseDocumentPage(wire), "mrargs");
   if (!args || typeof args !== "object" || Array.isArray(args)) return;
   const fields = document.createElement("dl");
+  fields.className = "planned-scan";
   for (const [key, label] of [["partition", "Partition"], ["start_key", "Start key"],
     ["end_key", "End key"], ["direction", "Direction"]]) {
     const value = firstMember(args, key);
@@ -386,7 +387,7 @@ function showScanArguments(wire, output) {
     term.textContent = label;
     const description = document.createElement("dd");
     const code = document.createElement("code");
-    code.textContent = formatDocument(value);
+    code.textContent = formatDocument(value, 0);
     description.append(code);
     fields.append(term, description);
   }
