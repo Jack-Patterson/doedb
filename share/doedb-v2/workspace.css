@@ -77,6 +77,7 @@ li :focus-visible {outline-offset:-3px}
 #explain summary {cursor:pointer;color:var(--accent);font-weight:650}
 #explain p,#explain h3 {margin:.6rem 0;font-size:.9rem}
 #explain textarea {display:block;width:100%;resize:vertical;padding:.6rem;margin-bottom:.6rem;border:1px solid var(--muted);border-radius:.35rem;background:var(--code);color:var(--ink);font:1rem/1.4 ui-monospace,monospace}
+.planned-scan code {white-space:pre-wrap;overflow-wrap:anywhere}
 #plan-results details {margin-top:.65rem}
 #plan-results ul {list-style:disc;padding-left:1.5rem;max-height:none}
 #explain #plan-status:empty {margin:0}

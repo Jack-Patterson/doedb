@@ -64,8 +64,8 @@ function firstMember(object, name) {
   return Object.entries(object).find(([key]) => originalKey(key) === name)?.[1];
 }
 
-function formatDocument(value) {
-  return JSON.stringify(value, null, 2).replace(jsonTokens, (token, keySuffix) => {
+function formatDocument(value, indent = 2) {
+  return JSON.stringify(value, null, indent).replace(jsonTokens, (token, keySuffix) => {
     if (keySuffix) return '"' + originalKey(token);
     return token.startsWith('"s') ? '"' + token.slice(2) : token.slice(1, -1);
   });
@@ -314,6 +314,15 @@ function enableExplain() {
       const selected = indexLabel(plan?.index);
       const summary = selected ? "Selected index: " + selected : "No selected index was reported.";
       status.textContent = summary + coveringFlag(plan);
+      if (plan?.mrargs) {
+        try {
+          showScanArguments(wire, output);
+        } catch {
+          const note = document.createElement("p");
+          note.textContent = "Scan summary unavailable. See Raw plan JSON for the reported arguments.";
+          output.append(note);
+        }
+      }
       const alternatives = Array.isArray(plan?.index_candidates) ? plan.index_candidates : [];
       const list = document.createElement("ul");
       for (const candidate of alternatives) {
@@ -363,4 +372,28 @@ function indexLabel(index) {
   if (typeof index?.name !== "string") return null;
   const name = typeof index.ddoc === "string" ? index.ddoc + " · " + index.name : index.name;
   return typeof index.type === "string" && index.type ? name + " (" + index.type + ")" : name;
+}
+
+function showScanArguments(wire, output) {
+  const args = firstMember(parseDocumentPage(wire), "mrargs");
+  if (!args || typeof args !== "object" || Array.isArray(args)) return;
+  const fields = document.createElement("dl");
+  fields.className = "planned-scan";
+  for (const [key, label] of [["partition", "Partition"], ["start_key", "Start key"],
+    ["end_key", "End key"], ["direction", "Direction"]]) {
+    const value = firstMember(args, key);
+    if (value === undefined) continue;
+    const term = document.createElement("dt");
+    term.textContent = label;
+    const description = document.createElement("dd");
+    const code = document.createElement("code");
+    code.textContent = formatDocument(value, 0);
+    description.append(code);
+    fields.append(term, description);
+  }
+  if (fields.childElementCount) {
+    const heading = document.createElement("h3");
+    heading.textContent = "Planned scan";
+    output.append(heading, fields);
+  }
 }

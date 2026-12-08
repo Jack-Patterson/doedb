@@ -162,6 +162,7 @@ with sync_playwright() as runtime:
     expect(panel.locator("#plan-status")).to_have_text("Selected index: _design/shared · by-reading (json)")
     expect(panel.get_by_role("listitem")).to_have_text([
         "_design/shared · by-reading (text)", "_design/shared · by-reading (nouveau)"])
+    expect(panel.get_by_role("heading", name="Planned scan")).to_have_count(0)
     page.unroute(endpoint)
     editor.fill('{"selector": 7}')
     with page.expect_response(lambda r: r.url == endpoint) as rejected:
@@ -212,6 +213,57 @@ with sync_playwright() as runtime:
     expect(panel.get_by_text("_all_docs (special) — unfavored_type", exact=True)).to_be_visible()
     panel.get_by_text("Raw plan JSON", exact=True).click()
     assert raw.text_content() == pair.value.text()
+
+    open_database("scope-fixture")
+    panel.locator("summary").click()
+    page.set_viewport_size({"width": 360, "height": 740})
+    editor.fill('{"partition":"north","selector":{"reading":{"$gte":9007199254740993,'
+                '"$lte":9223372036854775807}},"sort":[{"reading":"desc"}]}')
+    button.press("Enter")
+    expect(panel.locator("dt")).to_have_text(["Partition", "Start key", "End key", "Direction"])
+    expect(panel.locator("dd")).to_have_text([
+        '"north"', '[9223372036854775807,"<MAX>"]', '[9007199254740993]', '"rev"'])
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    panel.screenshot(path=evidence / "planned-scan-mobile.png")
+    scope_endpoint = base + "/scope-fixture/_explain"
+    partial = '{"mrargs":{"partition":null,"end_key":[1.00e+09]}}'
+    page.route(scope_endpoint, lambda route: route.fulfill(content_type="application/json", body=partial))
+    button.press("Enter")
+    expect(panel.locator("dt")).to_have_text(["Partition", "End key"])
+    expect(panel.locator("dd")).to_have_text(["null", "[1.00e+09]"])
+    partial = json.dumps({"mrargs": {"partition": "x" * 160, "start_key": ["a  b"], "end_key": ["a b"]}})
+    button.press("Enter")
+    expect(panel.locator("dt")).to_have_text(["Partition", "Start key", "End key"])
+    bounds = panel.locator("dd code")
+    widths = []
+    for i, bound in enumerate(('["a  b"]', '["a b"]'), start=1):
+        code = bounds.nth(i)
+        assert code.text_content() == bound
+        widths.append(code.evaluate("""el => {
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            return range.getBoundingClientRect().width;
+        }"""))
+    assert widths[0] > widths[1] + 1, f"Collapsed scan-key spaces: {widths}"
+    assert bounds.first.evaluate("el => el.getClientRects().length > 1")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    # Fail the optional formatter once, entirely inside the browser.
+    page.evaluate("""() => {
+        const original = formatDocument;
+        formatDocument = () => {
+            formatDocument = original;
+            throw new Error("synthetic formatter failure");
+        };
+    }""")
+    partial = '{"index":{"name":"fixture"},"mrargs":{"end_key":[1.00e+09]}}'
+    button.press("Enter")
+    expect(panel.locator("#plan-status")).to_have_text("Selected index: fixture")
+    expect(panel.get_by_text("Scan summary unavailable.", exact=False)).to_be_visible()
+    expect(panel.get_by_role("heading", name="Planned scan")).to_have_count(0)
+    panel.get_by_text("Raw plan JSON", exact=True).click()
+    assert raw.text_content() == partial
+    page.unroute(scope_endpoint)
+    page.set_viewport_size({"width": 1160, "height": 780})
 
     # A plugin may accept punctuation outside the stock database naming rules.
     # The unmodified fixture server decides the outcome for this uncreated name.
