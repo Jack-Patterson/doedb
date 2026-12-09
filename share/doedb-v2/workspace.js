@@ -394,6 +394,8 @@ function showScanArguments(wire, output) {
   if (fields.childElementCount) {
     const heading = document.createElement("h3");
     heading.textContent = "Planned scan";
-    output.append(heading, fields);
+    const note = document.createElement("p");
+    note.textContent = "These are index scan keys. The full selector can exclude documents within this range.";
+    output.append(heading, note, fields);
   }
 }
