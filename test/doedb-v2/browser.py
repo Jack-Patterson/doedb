@@ -5,7 +5,7 @@ import json
 import time
 import os
 from pathlib import Path
-from urllib.parse import parse_qs, urlencode
+from urllib.parse import parse_qs, urlencode, urlsplit
 from playwright.sync_api import sync_playwright, expect
 
 base = os.environ["DOE_TEST_URL"].rstrip("/")
@@ -86,6 +86,9 @@ with sync_playwright() as runtime:
     two_factor.close()
 
     context = browser.new_context(viewport={"width": 1160, "height": 780})
+    find_requests = []
+    context.on("request", lambda req: find_requests.append(req.url)
+               if urlsplit(req.url).path.endswith("/_find") else None)
     page = context.new_page()
     page.goto(base + "/_utils/v2/")
     page.get_by_role("link", name="Sign in through the classic interface").click()
@@ -220,6 +223,8 @@ with sync_playwright() as runtime:
     editor.fill('{"partition":"north","selector":{"reading":{"$gte":9007199254740993,'
                 '"$lte":9223372036854775807}},"sort":[{"reading":"desc"}]}')
     button.press("Enter")
+    expect(panel.get_by_text("These are index scan keys. The full selector can exclude documents within this range.",
+                             exact=True)).to_be_visible()
     expect(panel.locator("dt")).to_have_text(["Partition", "Start key", "End key", "Direction"])
     expect(panel.locator("dd")).to_have_text([
         '"north"', '[9223372036854775807,"<MAX>"]', '[9007199254740993]', '"rev"'])
@@ -401,4 +406,5 @@ with sync_playwright() as runtime:
     redirect = context.request.get(base + "/_utils", max_redirects=0)
     assert 300 <= redirect.status < 400
     assert redirect.headers["location"].endswith("/_utils/")
+    assert not find_requests, find_requests
     browser.close()
