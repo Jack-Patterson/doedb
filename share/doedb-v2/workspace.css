@@ -124,3 +124,6 @@ li :focus-visible {outline-offset:-3px}
 #indexes h2,#indexes > summary + button {margin-top:.75rem}
 #index-list details {margin:.35rem 0}
 #indexes button:disabled {opacity:.65;cursor:default}
+
+.edit-hint {margin:.65rem 1.2rem 0;color:var(--muted);font-size:.875rem}
+#editor-hint:not([hidden]) {margin:.4rem 0}
