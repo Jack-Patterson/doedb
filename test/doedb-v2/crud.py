@@ -157,6 +157,7 @@ def check_unconfirmed(page, fixture):
     opened.value.close()
     page.once("dialog", lambda d: d.accept())
     page.locator("#close-editor").click()
+    expect(page.locator("#document-json")).to_contain_text('"reading": 7')
     assert fixture.get(db_url + "/slow").json()["_rev"].startswith("1-")
 
 
@@ -270,6 +271,7 @@ def exercise(browser, fixture):
     assert fixture.get(doc_url + "/note.txt").body() == b"field note"
     assert fixture.get(doc_url).json()["reading"] == large
 
+    page.locator("#field").select_option("reading")
     page.locator("#edit-document").click()
     draft.fill('{"reading": 9007199254740994}')
     newer = fixture.get(doc_url).json()
@@ -288,8 +290,11 @@ def exercise(browser, fixture):
     page.locator("#close-editor").click()
     latest.close()
 
-    page.reload()
+    expect(page.locator("#field")).to_have_value("reading")
+    page.locator("#field").select_option(index=0)
+    expect(inspect).to_contain_text("another session")
     page.locator("#edit-document").click()
+    assert "another session" in draft.input_value()
     newer = fixture.get(doc_url).json()
     newer["observer"] = "third session"
     assert fixture.put(doc_url, data=newer).ok

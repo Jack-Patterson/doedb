@@ -56,6 +56,7 @@ function openDocumentEditor(record) {
   controls.disabled = hasUnknownMetadata;
   message.textContent = hasUnknownMetadata ? "This document has additional server metadata. Use the classic interface to edit it." : "";
   get("latest-document").href = location.href;
+  get("close-editor").textContent = "Close editor";
 
   function clearFeedback() {
     if (!stale && !busy) message.textContent = "";
@@ -73,7 +74,15 @@ function openDocumentEditor(record) {
     }
   }
   function close() {
-    if (!busy && (!dirty() || window.confirm("Discard your unsaved changes?"))) dialog.close();
+    if (busy || (dirty() && !window.confirm("Discard your unsaved changes?"))) return;
+    if (stale) {
+      window.removeEventListener("beforeunload", warnBeforeLeaving);
+      const latest = new URL(get("latest-document").href);
+      if (doc === latest.searchParams.get("doc")) location.reload();
+      else location.replace(latest.href);
+    } else {
+      dialog.close();
+    }
   }
   window.addEventListener("beforeunload", warnBeforeLeaving);
   dialog.onclose = () => window.removeEventListener("beforeunload", warnBeforeLeaving);
@@ -103,6 +112,7 @@ function openDocumentEditor(record) {
     get("save-document").disabled = true;
     get("delete-document").disabled = true;
     get("latest-document").href = route({db, doc: id});
+    get("close-editor").textContent = "Close and reload document";
     get("conflict-actions").hidden = false;
     get("latest-document").focus();
   }

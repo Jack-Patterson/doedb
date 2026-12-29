@@ -6,6 +6,7 @@
 <title>Databases · DoeDB</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="workspace.css">
+<script defer src="find.js"></script>
 <script defer src="documents.js"></script>
 <script defer src="workspace.js"></script>
 </head>
@@ -27,13 +28,18 @@
 <a href="../#/login">Sign in through the classic interface</a>
 </form>
 <details id="explain" hidden>
-<summary>Explain query</summary>
-<p>Inspect the proposed Mango index plan. Explaining a query does not run it or measure latency.</p>
+<summary>Query documents</summary>
+<p>Run a Mango query to read matching documents, or explain it to inspect the proposed index plan.</p>
 <label for="query">Mango query JSON</label>
 <textarea id="query" rows="4" autocomplete="off" spellcheck="false" placeholder='{"selector": {}}'></textarea>
 <button id="plan" type="button">Explain query</button>
+<button id="run-query" type="button">Run query</button>
 <p id="plan-status" aria-live="polite"></p>
 <div id="plan-results"></div>
+<p id="paging-note">Mango plans each page independently. Changes to documents, indexes or the selected plan can repeat or skip matches. Restart the query after a change. Remove any bookmark in the editor first.</p>
+<p id="find-status" aria-live="polite"></p>
+<div id="find-results"></div>
+<button id="more-matches" type="button" aria-describedby="paging-note" hidden>Next results page</button>
 </details>
 <div id="panes">
 <section aria-labelledby="section">

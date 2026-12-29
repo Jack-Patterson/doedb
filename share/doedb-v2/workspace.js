@@ -286,6 +286,7 @@ function enableExplain() {
   const output = document.querySelector("#plan-results");
   let pending;
   panel.hidden = false;
+  enableFind(panel, query);
 
   function reset() {
     pending?.abort();

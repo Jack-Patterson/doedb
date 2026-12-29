@@ -107,3 +107,10 @@ li :focus-visible {outline-offset:-3px}
 }
 
 #delete-result {padding:.65rem 1.2rem;background:var(--tint)}
+
+#find-results ol {margin:.5rem 0;padding:0;list-style:none}
+#find-results li {margin:.5rem 0;background:var(--code);border:1px solid var(--line);border-radius:.35rem}
+#find-results li a {border-top:0;text-decoration:underline}
+#find-results pre {padding:.5rem .8rem;max-height:16rem}
+#find-results li>pre:first-child {border-top:0}
+#run-query[aria-disabled="true"],#more-matches[aria-disabled="true"] {opacity:.7;cursor:wait}
