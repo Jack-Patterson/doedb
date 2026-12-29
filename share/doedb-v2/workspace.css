@@ -153,3 +153,13 @@ li :focus-visible {outline-offset:-3px}
 #attachments button {margin:.25rem .25rem .25rem 0}
 #attachment-meta,#attachment-revision,#attachment-question {white-space:pre-wrap}
 #attachments button:disabled,#attachments fieldset:disabled button {opacity:.6;cursor:default}
+
+#revisions {margin:.7rem 0;padding:.65rem;border:1px solid var(--line);border-radius:.4rem;overflow-wrap:anywhere}
+#revisions summary {color:var(--accent);cursor:pointer;font-weight:650}
+#revisions label,#rev-classic {display:block;margin:.6rem 0}
+#revisions select {display:block;width:100%;min-width:0}
+#revisions h3 {font-size:.9rem;margin:.6rem 0}
+#revisions pre {margin:0;max-height:20rem;white-space:pre-wrap;overflow-wrap:anywhere}
+#revisions [aria-disabled=true] {opacity:.6}
+.revision-pair {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem}
+@media(max-width:700px){.revision-pair {grid-template-columns:minmax(0,1fr)}}

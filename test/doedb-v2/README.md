@@ -23,7 +23,7 @@ The existing /_utils/ entry serves Fauxton. DoeDB pins v1.3.6 in rebar.config.sc
 ## Remaining parity priorities
 
 1. Account and database permission management. V2 supports database permission inspection. Database security editing, account creation, user/role assignment, logout and password changes remain gaps.
-2. Document and query workflows. V2 covers ordinary document CRUD, Mango find/explain, JSON index creation and database-wide named views. Conflict and revision browsing, partition navigation and design/view editing remain gaps.
+2. Document and query workflows. V2 covers ordinary document CRUD, Mango find/explain, JSON index creation and database-wide named views. V2 compares reported revision bodies and attachment stubs. Conflict resolution, partition navigation and design/view editing remain classic workflows.
 3. Server operations. Replication jobs, active tasks, maintenance, cluster setup/configuration and CORS remain classic workflows.
 
 ## Database permissions
@@ -212,3 +212,12 @@ Choose a local file to upload under its name, or select an existing attachment t
 A stale revision, denied request, timeout or ambiguous acknowledgement requires a fresh document read. The tab keeps a per-caller, per-document pending marker without file contents. Review the refreshed list before another change. The client never resends a mutation automatically. Use classic for larger transfers and revision-tree management.
 
 Run the disposable Chromium fixture with `python test/doedb-v2/attachments.py` using the same environment as the document CRUD suite and the standalone additional-reader grant fixture.
+
+
+## Revisions and conflicts
+
+On a signed-in ordinary document with a live winner, expand **Revisions and conflicts**. The native document GET reports the winner, live and deleted conflict leaves, and the winner’s available/deleted/missing history. The list is limited to 64 unique revisions, with leaves first. Missing history may have been compacted or never received. A 404 on a selected body cannot identify the cause.
+
+Select two distinct revisions and choose **Compare revisions**. Whole response preserves each native JSON text. The field selector compares up to 128 top-level entries by name and occurrence, including attachment stubs, ordering within nested objects, and exact numeric tokens. Attachment bytes are never requested. Each response is limited to 256 KiB decoded. Closing or hiding the panel clears its data. A read rechecks the signed-in account and comparison rechecks the winner and reported revision list. A snapshot can change after that check. Use classic for conflict resolution and fully deleted documents.
+
+Run `python test/doedb-v2/revisions.py` against a disposable release with the same environment as the attachment suite.

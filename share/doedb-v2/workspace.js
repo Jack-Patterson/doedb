@@ -286,6 +286,7 @@ async function load() {
       if (caller && !db.startsWith("_") && editableId(doc)) {
         enableExistingDocument(record, caller);
         enableAttachments(record, caller);
+        enableRevisions(record, caller);
       }
     } catch (error) {
       showError(error, detailStatus, detailResults);
