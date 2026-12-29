@@ -118,8 +118,12 @@ server_authorization_check(#httpd{path_parts = [<<"_", _/binary>> | _]} = Req) -
     require_admin(Req).
 
 db_authorization_check(#httpd{path_parts = [DbName | _], user_ctx = Ctx} = Req) ->
-    {_} = fabric:get_security(DbName, [{user_ctx, Ctx}]),
-    Req.
+    try fabric:get_security(DbName, [{user_ctx, Ctx}]) of
+        {_} -> Req
+    catch
+        throw:{forbidden, _} = Denial ->
+            chttpd_additional_reader:authorize(Req, Denial)
+    end.
 
 require_metrics(#httpd{user_ctx = #user_ctx{roles = UserRoles}} = Req) ->
     IsAdmin = lists:member(<<"_admin">>, UserRoles),

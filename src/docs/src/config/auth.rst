@@ -617,3 +617,56 @@ Authentication Configuration
 
            [chttpd_auth_lockout]
            max_lifetime = 300000
+
+
+Additional document readers in DoeDB
+====================================
+
+On a standalone node, a server administrator can grant an authenticated user or
+role read access to documents in a private database with one full-range shard.
+Use this for people who have no existing membership or administrative access.
+Ordinary CouchDB permissions take precedence. A public database or a matching
+entry under ``_security.members`` already permits writes.
+
+First verify that the database's security object grants membership only to the
+intended writers. As server administrator, read
+``GET /_node/_local/_dbs/{db}``. Verify that both ``by_node`` and ``by_range``
+describe the single local range ``00000000-ffffffff``. The physical name is
+``shards/00000000-ffffffff/{db}`` followed by the characters in
+``shard_suffix``. URL-encode that entire physical name as a single path
+component and read ``GET /_node/_local/{encoded-physical-name}``. Use the
+``uuid`` field from that response in local.ini, for example::
+
+    [doedb_additional_readers]
+    reports = {"shard_uuid":"0123456789abcdef0123456789abcdef","names":["alex"],"roles":["analysts"]}
+
+The example UUID is a placeholder. All three fields are required. Names and roles
+are exact matches against the authenticated request. An empty array matches no
+principals. A missing entry, malformed entry, mismatched UUID or ineligible
+layout grants no access. To revoke a grant, update or remove the running node's
+configuration entry, or edit local.ini and restart. Requests already admitted
+can finish. Revoke grants and drain admitted requests before changing cluster
+membership, shard placement, or database classification, including the
+configured users database suffix. Cluster membership is cached and admission
+is not atomic with topology changes. Review grants before restoring a copy of the original shard, which
+may retain its UUID.
+
+Readers can use GET or HEAD for ordinary documents and their attachments and run
+``GET`` or ``POST /{db}/_all_docs``, including keyed queries with
+``include_docs=true``. HEAD is also available for the index.
+The index can include design documents. Document and attachment responses use
+the standard clustered HTTP handlers, including revision selection, conditional
+GETs and attachment ranges. The server rejects an explicit document read quorum
+other than ``r=1`` or a request for ``_all_docs?update_seq=true`` with HTTP 400.
+The physical shard cannot supply a cluster sequence token. This grant supplies no
+database metadata, catalog, local documents, Mango queries, design views,
+changes feed, replication, maintenance or write access. Replication needs
+additional endpoints and checkpoint writes on both peers. A client that
+requires database metadata on startup cannot use this grant for that step.
+
+The grant applies through the standard clustered HTTP document routes on a
+single node. System databases, custom routes, multiple shards or multiple
+configured nodes are ineligible. Older nodes ignore the configuration.
+Membership, grants from other mechanisms, and the local HTTP interface keep
+their existing semantics. Do not use this configuration to restrict an
+existing member or as a cluster-wide read or revocation policy.
