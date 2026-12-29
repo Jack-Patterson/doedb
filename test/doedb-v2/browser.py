@@ -349,6 +349,8 @@ with sync_playwright() as runtime:
     page.keyboard.press("Tab")
     expect(page.locator("#views > summary")).to_be_focused()
     page.keyboard.press("Tab")
+    expect(page.locator("#indexes > summary")).to_be_focused()
+    page.keyboard.press("Tab")
     expect(jump).to_be_focused()
     page.keyboard.press("Enter")
     expect(page.locator("#detail-title")).to_be_focused()
