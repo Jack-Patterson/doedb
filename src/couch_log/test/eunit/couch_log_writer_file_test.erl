@@ -134,7 +134,7 @@ check_reopen() ->
             % Windows file handling doesn't work the same
             % as Unix where you can move or delete an open
             % file so these tests make no sense there.
-            yay_we_pass;
+            ok = ?WRITER:terminate(stop, St2);
         _ ->
             % Delete file
             file:delete("./couch.log"),
@@ -145,7 +145,69 @@ check_reopen() ->
             file:delete("./couch.log"),
             file:write_file("./couch.log", ""),
             {ok, St4} = clear_clock(couch_log_writer_file:maybe_reopen(St3)),
-            ?assert(element(3, St4) /= element(3, St2))
+            try
+                ?assert(element(3, St4) /= element(3, St2))
+            after
+                ok = ?WRITER:terminate(stop, St4)
+            end
+    end.
+
+file_extension_test_() ->
+    {setup, fun couch_log_test_util:start/0, fun couch_log_test_util:stop/1,
+        fun check_file_extension/0}.
+
+check_file_extension() ->
+    Previous = config:get("log", "file"),
+    Dir = filename:join(
+        os:getenv("BUILDDIR", "."),
+        "log-suffix-" ++ integer_to_list(erlang:unique_integer([positive]))
+    ),
+    ok = file:make_dir(Dir),
+    try
+        lists:foreach(
+            fun({Name, EffectiveName}) ->
+                check_log_path(filename:join(Dir, Name), filename:join(Dir, EffectiveName))
+            end,
+            [
+                {"activity", "activity.log"},
+                {"errors.txt", "errors.txt.log"},
+                {"audit.LOG", "audit.LOG.log"},
+                {"server.log", "server.log"}
+            ]
+        )
+    after
+        try
+            case Previous of
+                undefined -> config:delete("log", "file", false);
+                _ -> config:set("log", "file", Previous, false)
+            end
+        after
+            ok = file:del_dir_r(Dir)
+        end
+    end.
+
+check_log_path(Configured, Effective) ->
+    Existing = <<"earlier log entry\n">>,
+    ok = file:write_file(Configured, Existing),
+    ok = config:set("log", "file", Configured, false),
+    Entry = #log_entry{
+        level = info,
+        pid = self(),
+        msg = "suffix fixture",
+        msg_id = "msg_id",
+        time_stamp = "time_stamp"
+    },
+    {ok, St} = ?WRITER:init(),
+    try
+        {ok, _} = ?WRITER:write(Entry, St)
+    after
+        ok = ?WRITER:terminate(stop, St)
+    end,
+    {ok, Data} = file:read_file(Effective),
+    ?assertNotEqual(nomatch, binary:match(Data, <<"suffix fixture\n">>)),
+    case Effective =:= Configured of
+        true -> ?assertEqual({0, byte_size(Existing)}, binary:match(Data, Existing));
+        false -> ?assertEqual({ok, Existing}, file:read_file(Configured))
     end.
 
 clear_clock({ok, St}) ->

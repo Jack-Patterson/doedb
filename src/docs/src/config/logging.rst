@@ -54,6 +54,15 @@ Logging options
         This path should be readable and writable for user that runs CouchDB
         service (`couchdb` by default).
 
+        The file writer appends ``.log`` unless the configured path already has
+        the exact lowercase extension ``.log``. For example, ``activity`` writes
+        to ``activity.log``, ``errors.txt`` to ``errors.txt.log``, and ``audit.LOG``
+        to ``audit.LOG.log``. A path such as ``couch.log`` keeps its name.
+
+        Existing logs stay at their original paths. When upgrading, update log
+        collectors, rotation rules, and backups to follow the effective filename.
+        Keep existing files in your retention and backup plans.
+
     .. config:option:: write_buffer :: File log write buffer size
 
        Specifies the size of the file log write buffer in bytes, to enable
