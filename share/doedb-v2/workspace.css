@@ -144,3 +144,12 @@ li :focus-visible {outline-offset:-3px}
 #security-summary dt {font-weight:600}
 #security-summary dd {margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
 #security-raw summary {font-weight:500}
+
+#attachments {margin:.7rem 0;padding:.65rem;border:1px solid var(--line);border-radius:.4rem;overflow-wrap:anywhere}
+#attachments summary {color:var(--accent);font-weight:650;cursor:pointer}
+#attachments fieldset {min-width:0;border:1px solid var(--line);margin:.5rem 0;padding:.5rem}
+#attachments label {display:block;margin:.5rem 0 .2rem}
+#attachments input,#attachments select {max-width:100%;box-sizing:border-box}
+#attachments button {margin:.25rem .25rem .25rem 0}
+#attachment-meta,#attachment-revision,#attachment-question {white-space:pre-wrap}
+#attachments button:disabled,#attachments fieldset:disabled button {opacity:.6;cursor:default}

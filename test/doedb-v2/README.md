@@ -6,7 +6,7 @@ The existing /_utils/ entry serves Fauxton. DoeDB pins v1.3.6 in rebar.config.sc
 | --- | --- | --- |
 | Session login, logout, admin creation and password changes | auth | In-place cookie sign-in preserves the database, page, document and field URL. Classic sign-in is also available. |
 | Database directory, paging, jump by name, metadata, create, delete and partitioned databases | databases | Server directory, key-based paging, known-name open, on-demand type and document count, and confirmed ordinary or partitioned database creation. Use classic for deletion and maintenance. |
-| Document lists, global and partition navigation, JSON editor, create, copy, delete, attachment handling and revision browser | documents | Global list, paging, exact JSON/field inspection, create, revision-checked edit and confirmed delete for ordinary documents |
+| Document lists, global and partition navigation, JSON editor, create, copy, delete, attachment handling and revision browser | documents | Global list, paging, exact JSON/field inspection, create, revision-checked edit and confirmed delete, and revision-scoped attachment inspection, download and changes on ordinary documents |
 | Changes feed and design document metadata | documents/routes-documents.js | Classic |
 | Create, edit and query map/reduce views | documents/routes-index-editor.js | Discover and run existing database-wide views. Use classic to create or edit views and query within a partition. |
 | Mango selectors, index creation and find | documents/routes-mango.js | Run and explain Mango queries in accessible databases. Inspect native indexes and create a JSON index. Use classic for other index management. |
@@ -23,7 +23,7 @@ The existing /_utils/ entry serves Fauxton. DoeDB pins v1.3.6 in rebar.config.sc
 ## Remaining parity priorities
 
 1. Account and database permission management. V2 supports database permission inspection. Database security editing, account creation, user/role assignment, logout and password changes remain gaps.
-2. Document and query workflows. V2 covers ordinary document CRUD, Mango find/explain, JSON index creation and database-wide named views. Attachment upload/download management, conflict and revision browsing, partition navigation and design/view editing remain gaps.
+2. Document and query workflows. V2 covers ordinary document CRUD, Mango find/explain, JSON index creation and database-wide named views. Conflict and revision browsing, partition navigation and design/view editing remain gaps.
 3. Server operations. Replication jobs, active tasks, maintenance, cluster setup/configuration and CORS remain classic workflows.
 
 ## Database permissions
@@ -104,7 +104,7 @@ as typed, retains attachment stubs, and submits the revision shown in the
 editor for updates and deletes. Deletion marks the displayed revision branch as deleted. Other live revisions and their attachments can remain. The inspector reloads to show the current winner, if any. A write with an unknown outcome locks the draft and offers a fresh server read.
 After a stale revision, the editor keeps the draft available to copy and opens
 the current document in a separate tab for comparison. Closing a stale or unconfirmed draft reloads its document. The server decides
-whether to accept each request. Use classic for attachment management, system
+whether to accept each request. Use classic for larger attachment transfers, system
 and design documents, or additional reserved metadata.
 
 Run the write test on a disposable single-node instance with the same ordinary
@@ -202,3 +202,13 @@ the signed-in name from the original workspace. A failed check or a different
 caller stops the action and requires a fresh load. The session check and write
 are separate HTTP requests. A cookie can still change between them, and the
 server authorizes the write with the credentials it actually receives.
+
+## Ordinary document attachments
+
+Open a signed-in document and expand **Attachments** to read the current revision and inspect native filenames, media types, byte counts and digests. The JSON inspector also shows the original stubs. Download saves a binary file without previewing its content. Transfers are limited to 8 MiB and the reader checks the decoded byte count while receiving the file.
+
+Choose a local file to upload under its name, or select an existing attachment to replace it. Removal applies to that named attachment on the reviewed revision. Confirm the database, document, revision, target name and source file before sending. Native attachment requests preserve other attachments and document fields. All submitted changes require a signed-in caller and the server checks each request. The session preflight and mutation are separate HTTP requests. Controls describe available requests and do not determine authorization.
+
+A stale revision, denied request, timeout or ambiguous acknowledgement requires a fresh document read. The tab keeps a per-caller, per-document pending marker without file contents. Review the refreshed list before another change. The client never resends a mutation automatically. Use classic for larger transfers and revision-tree management.
+
+Run the disposable Chromium fixture with `python test/doedb-v2/attachments.py` using the same environment as the document CRUD suite and the standalone additional-reader grant fixture.

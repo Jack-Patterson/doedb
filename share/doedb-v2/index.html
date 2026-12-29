@@ -11,6 +11,7 @@
 <script defer src="indexes.js"></script>
 <script defer src="views.js"></script>
 <script defer src="find.js"></script>
+<script defer src="attachments.js"></script>
 <script defer src="documents.js"></script>
 <script defer src="workspace.js"></script>
 </head>
@@ -126,6 +127,29 @@
 </div>
 <p id="delete-result" aria-live="polite" hidden></p>
 <div id="detail-results"></div>
+<details id="attachments" hidden>
+<summary>Attachments</summary>
+<p id="attachment-status" aria-live="polite"></p>
+<div id="attachment-data" hidden>
+<p id="attachment-revision"></p>
+<fieldset id="attachment-controls"><legend>Files on this revision</legend>
+<label for="attachment-picker">Attachment</label><select id="attachment-picker"></select>
+<p id="attachment-meta"></p>
+<button type="button" id="attachment-download">Download file</button>
+<button type="button" id="attachment-remove">Review removal</button>
+<label for="attachment-file">Choose a file (up to 8 MiB)</label><input id="attachment-file" type="file">
+<button type="button" id="attachment-add">Review upload</button>
+<button type="button" id="attachment-replace">Review replacement</button>
+</fieldset>
+<div id="attachment-review" hidden>
+<p id="attachment-question"></p>
+<button type="button" id="attachment-cancel">Cancel</button>
+<button type="button" id="attachment-confirm">Confirm change</button>
+</div>
+<button type="button" id="attachment-ack" hidden>I reviewed the refreshed revision</button>
+</div>
+<button type="button" id="attachment-reload" hidden>Reload document</button>
+</details>
 <p id="edit-hint" class="edit-hint" aria-live="polite" hidden></p>
 <button class="document-action" aria-describedby="edit-hint" id="edit-document" hidden>Edit document</button>
 <button class="document-action" id="reload-document" hidden>Reload document</button></section>
