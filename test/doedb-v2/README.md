@@ -9,7 +9,7 @@ The existing /_utils/ entry serves Fauxton. DoeDB pins v1.3.6 in rebar.config.sc
 | Document lists, global and partition navigation, JSON editor, create, copy, delete, attachment handling and revision browser | documents | Global list, paging, exact JSON/field inspection, create, revision-checked edit and confirmed delete for ordinary documents |
 | Changes feed and design document metadata | documents/routes-documents.js | Classic |
 | Create, edit and query map/reduce views | documents/routes-index-editor.js | Classic |
-| Mango selectors, index creation and find | documents/routes-mango.js | Read-only Explain query for signed-in members of an accessible database |
+| Mango selectors, index creation and find | documents/routes-mango.js | Run and explain Mango queries in accessible databases. Index management in classic. |
 | Search index creation, editing and search queries | search | Classic |
 | Database security roles, members and administrators | permissions | Classic |
 | Replication form, jobs and status | replication | Classic |
@@ -81,7 +81,7 @@ an ID inside a partition, enter its prefix ending in a colon and choose
 as typed, retains attachment stubs, and submits the revision shown in the
 editor for updates and deletes. Deletion marks the displayed revision branch as deleted. Other live revisions and their attachments can remain. The inspector reloads to show the current winner, if any. A write with an unknown outcome locks the draft and offers a fresh server read.
 After a stale revision, the editor keeps the draft available to copy and opens
-the current document in a separate tab for comparison. The server decides
+the current document in a separate tab for comparison. Closing a stale or unconfirmed draft reloads its document. The server decides
 whether to accept each request. Use classic for attachment management, system
 and design documents, or additional reserved metadata.
 
@@ -100,3 +100,29 @@ DOE_TEST_URL=http://127.0.0.1:15984 DOE_SCREENSHOTS=/tmp/doedb-screens \
 DOE_TEST_USER=reader DOE_TEST_PASSWORD="$fixture_password" CHROMIUM=/usr/bin/chromium \
 python test/doedb-v2/crud.py
 ```
+
+## Mango execution
+
+Open **Query documents** on a signed-in database page. **Run query** sends the
+editor text to that database’s native `_find` endpoint. **Explain query**
+requests only its proposed plan. Results include inspector links when the
+returned projection contains an ID. Use **Next results page** to continue with
+the returned bookmark. Editing the query or closing the panel clears the page.
+For bookmark paging, omit a nonzero `skip` to avoid skipping rows on each page.
+Mango plans each page independently. A bookmark records a position in the scan.
+Document changes can shift rows across that position. Even with identical documents,
+an index or plan change can repeat or skip matches. A requested index can fall back
+to another index. If documents, indexes or the selected plan change, choose
+**Restart query** to run the original editor text from the beginning. If the editor
+contains a pasted bookmark, remove it first and choose **Run query**.
+
+With the same disposable instance, credentials and environment as the CRUD
+test above, run `python test/doedb-v2/find.py`. It creates and removes a database
+and checks member and administrator queries, pagination across equal index keys,
+exact numeric values, projections, error handling and membership revocation.
+
+On a disposable standalone DoeDB node, set `DOE_TEST_ADDITIONAL_READER=1`
+to exercise a shard-bound document reader. After removing ordinary membership,
+the test checks that the next query page is denied, earlier matches clear,
+and the reader can reopen a document. An attempted edit must return 403 and
+leave the stored revision and content intact. The fixture removes its temporary grant.
