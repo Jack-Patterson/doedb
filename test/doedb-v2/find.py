@@ -7,6 +7,8 @@ from uuid import uuid4
 
 from playwright.sync_api import expect, sync_playwright
 
+from fixtures import grant_document_reader
+
 base = os.environ["DOE_TEST_URL"].rstrip("/")
 member = os.environ["DOE_TEST_USER"]
 admin = os.environ["DOE_ADMIN_USER"]
@@ -43,26 +45,6 @@ def submit(page, button="run-query", expected=200):
     response = observed.value
     assert response.status == expected, response.status
     return response
-
-
-def grant_document_reader(fixture):
-    local = base + "/_node/_local/"
-    descriptor = fixture.get(local + "_dbs/" + database).json()
-    full_range = "00000000-ffffffff"
-    nodes = fixture.get(base + "/_membership").json()["cluster_nodes"]
-    assert len(nodes) == 1
-    assert descriptor["by_node"] == {nodes[0]: [full_range]}
-    assert descriptor["by_range"] == {full_range: nodes}
-    suffix = descriptor["shard_suffix"]
-    if isinstance(suffix, list):
-        suffix = bytes(suffix).decode("ascii")
-    shard = "shards/" + full_range + "/" + database + suffix
-    uuid = fixture.get(local + quote(shard, safe="")).json()["uuid"]
-    grant = json.dumps({"shard_uuid": uuid, "names": [member], "roles": []})
-    path = local + "_config/doedb_additional_readers/" + database
-    assert fixture.put(path, data=json.dumps(grant),
-                       headers={"Content-Type": "application/json", "X-Couch-Persist": "false"}).ok
-    return path
 
 
 def check_reader_edit(page, fixture):
@@ -246,7 +228,7 @@ with sync_playwright() as runtime:
         assert seeded.ok and all(item.get("ok") for item in seeded.json())
         browser = runtime.chromium.launch(executable_path=os.getenv("CHROMIUM"))
         if os.getenv("DOE_TEST_ADDITIONAL_READER") == "1":
-            reader_grant = grant_document_reader(fixture)
+            reader_grant = grant_document_reader(fixture, base, database, member)
         exercise(browser, fixture, bool(reader_grant))
         browser.close()
     finally:
