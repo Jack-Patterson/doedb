@@ -1109,8 +1109,51 @@ all_docs_view(Req, Db, Keys, OP) ->
     Options = [{user_ctx, Req#httpd.user_ctx}],
     Max = chttpd:chunked_response_buffer_size(),
     VAcc = #vacc{db = Db, req = Req, threshold = Max},
-    {ok, Resp} = fabric:all_docs(Db, Options, fun view_cb/2, VAcc, Args2),
+    {ok, Resp} =
+        case couch_db:is_clustered(Db) of
+            true ->
+                fabric:all_docs(Db, Options, fun view_cb/2, VAcc, Args2);
+            false when Args2#mrargs.update_seq =:= true ->
+                throw(
+                    {bad_request,
+                        <<"Cluster update sequences are unavailable for standalone reader queries.">>}
+                );
+            false when is_list(Args2#mrargs.keys) ->
+                couch_mrview:query_all_docs(Db, Args2, fun keyed_reader_cb/2, VAcc);
+            false when Args2#mrargs.skip > 0 ->
+                reader_scan_page(Db, Args2, VAcc);
+            false ->
+                couch_mrview:query_all_docs(Db, Args2, fun view_cb/2, VAcc)
+        end,
     {ok, Resp#vacc.resp}.
+
+%% Fabric measures the start of the range before applying skip, even
+%% when a bounded range ends before the requested page starts.
+reader_scan_page(Db, Args, VAcc) ->
+    Valid = couch_mrview_util:validate_all_docs_args(Db, Args),
+    {Coord, Worker} = fabric_view:fix_skip_and_limit(Valid),
+    {ok, {_, Result}} = couch_mrview:query_all_docs(Db, Worker, fun reader_scan_cb/2, {
+        Coord#mrargs.skip, VAcc
+    }),
+    {ok, Result}.
+
+reader_scan_cb({meta, Meta}, {Skip, Acc}) ->
+    Total = proplists:get_value(total, Meta),
+    Offset = min(Total, proplists:get_value(offset, Meta, 0) + Skip),
+    {Go, Next} = view_cb({meta, lists:keystore(offset, 1, Meta, {offset, Offset})}, Acc),
+    {Go, {Skip, Next}};
+reader_scan_cb({row, _}, {Skip, Acc}) when Skip > 0 ->
+    {ok, {Skip - 1, Acc}};
+reader_scan_cb(Msg, {Skip, Acc}) ->
+    {Go, Next} = view_cb(Msg, Acc),
+    {Go, {Skip, Next}}.
+
+%% Fabric returns a null offset for an explicit key list, including empty
+%% pages. A physical index fold may supply a reduction offset or omit it.
+keyed_reader_cb({meta, Meta}, Acc) ->
+    view_cb({meta, lists:keystore(offset, 1, Meta, {offset, null})}, Acc);
+keyed_reader_cb(Msg, Acc) ->
+    view_cb(Msg, Acc).
 
 view_cb({row, Row} = Msg, Acc) ->
     case lists:keymember(doc, 1, Row) of
@@ -1158,7 +1201,7 @@ db_doc_req(#httpd{method = 'GET', mochi_req = MochiReq} = Req, Db, DocId) ->
             Doc = couch_doc_open(Db, DocId, Rev, Options2),
             send_doc(Req, Doc, Options2);
         _ ->
-            case fabric:open_revs(Db, DocId, Revs, Options2) of
+            case read_doc_revs(Db, DocId, Revs, Options2) of
                 {ok, []} when Revs == all ->
                     chttpd:send_error(Req, {not_found, missing});
                 {ok, Results} ->
@@ -1752,7 +1795,7 @@ couch_doc_open(Db, DocId, Rev, Options0) ->
     case Rev of
         % open most recent rev
         nil ->
-            case fabric:open_doc(Db, DocId, Options) of
+            case read_doc(Db, DocId, Options) of
                 {ok, Doc} ->
                     chttpd_stats:incr_reads(),
                     Doc;
@@ -1761,7 +1804,7 @@ couch_doc_open(Db, DocId, Rev, Options0) ->
             end;
         % open a specific rev (deletions come back as stubs)
         _ ->
-            case fabric:open_revs(Db, DocId, [Rev], Options) of
+            case read_doc_revs(Db, DocId, [Rev], Options) of
                 {ok, [{ok, Doc}]} ->
                     chttpd_stats:incr_reads(),
                     Doc;
@@ -1772,6 +1815,32 @@ couch_doc_open(Db, DocId, Rev, Options0) ->
                 {error, Error} ->
                     throw(Error)
             end
+    end.
+
+%% A clustered handle uses the normal Fabric path. An additional reader has
+%% an already-opened, verified physical handle: never resolve its name again.
+read_doc(Db, DocId, Options) ->
+    case couch_db:is_clustered(Db) of
+        true ->
+            fabric:open_doc(Db, DocId, Options);
+        false ->
+            require_single_replica_read(Options),
+            couch_db:open_doc(Db, DocId, Options)
+    end.
+
+read_doc_revs(Db, DocId, Revs, Options) ->
+    case couch_db:is_clustered(Db) of
+        true ->
+            fabric:open_revs(Db, DocId, Revs, Options);
+        false ->
+            require_single_replica_read(Options),
+            fabric_doc_open_revs:open_on_shard(Db, DocId, Revs, Options)
+    end.
+
+require_single_replica_read(Options) ->
+    case proplists:get_value(r, Options, "1") of
+        "1" -> ok;
+        _ -> throw({bad_request, <<"Standalone document reads support only r=1.">>})
     end.
 
 get_existing_attachment(Atts, FileName) ->

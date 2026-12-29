@@ -12,7 +12,7 @@
 
 -module(fabric_doc_open_revs).
 
--export([go/4]).
+-export([go/4, open_on_shard/4]).
 
 -include_lib("mem3/include/mem3.hrl").
 -include_lib("couch/include/couch_db.hrl").
@@ -30,6 +30,19 @@
     node_revs = [],
     repair = false
 }).
+
+%% Format a single physical snapshot exactly as the coordinator would,
+%% without routing or initiating read repair.
+open_on_shard(Db, Id, Revs, Options) ->
+    {ok, Raw} = couch_db:open_doc_revs(Db, Id, Revs, Options),
+    case Revs =:= all orelse lists:member(latest, Options) of
+        true ->
+            {Tree, _, _} = tree_replies([], tree_sort(Raw)),
+            {ok, tree_format_replies(Tree)};
+        false ->
+            {Dict, _} = dict_replies([], Raw),
+            {ok, dict_format_replies(Dict)}
+    end.
 
 go(DbName, Id, Revs, Options) ->
     Workers = fabric_util:submit_jobs(

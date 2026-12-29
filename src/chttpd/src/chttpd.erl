@@ -429,7 +429,15 @@ handle_req_after_auth(HandlerKey, HttpReq) ->
             possibly_hack(HttpReq),
             fun chttpd_auth_request:authorize_request/1
         ),
-        {AuthorizedReq, HandlerFun(AuthorizedReq)}
+        case AuthorizedReq of
+            {additional_reader, ReadReq, Serve, Denial} ->
+                case HandlerFun =:= fun chttpd_db:handle_request/1 of
+                    true -> {ReadReq, Serve()};
+                    false -> throw(Denial)
+                end;
+            _ ->
+                {AuthorizedReq, HandlerFun(AuthorizedReq)}
+        end
     catch
         ErrorType:Error:Stack ->
             {HttpReq, catch_error(HttpReq, ErrorType, Error, Stack)}
