@@ -241,7 +241,10 @@ async function load() {
       } else {
         const page = await read(path + query);
         list(page.rows.map(row => row.id));
-        if (doc === null) enableDatabaseDetails(caller);
+        if (doc === null) {
+          enableDatabaseDetails(caller);
+          if (caller) enableSecurity(caller);
+        }
         detail.hidden = false;
         if (caller) {
           enableExplain();

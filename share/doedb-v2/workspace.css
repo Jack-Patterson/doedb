@@ -134,3 +134,13 @@ li :focus-visible {outline-offset:-3px}
 #db-create p:not(:empty),#db-info p {margin:.5rem 0;font-size:.9rem}
 #db-name {width:min(100%,28rem)}
 #db-create button:disabled {opacity:.65;cursor:default}
+
+#security {margin-bottom:1rem;padding:.75rem 1.1rem;background:var(--panel);border:1px solid var(--line);border-radius:.6rem}
+#security summary {color:var(--accent);cursor:pointer;font-weight:650}
+#security p {margin:.6rem 0 .35rem}
+#security pre {max-height:18rem}
+
+#security-summary {display:grid;grid-template-columns: max-content minmax(0,1fr);gap:.25rem .85rem;margin:.7rem 0}
+#security-summary dt {font-weight:600}
+#security-summary dd {margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+#security-raw summary {font-weight:500}
