@@ -670,3 +670,57 @@ configured nodes are ineligible. Older nodes ignore the configuration.
 Membership, grants from other mechanisms, and the local HTTP interface keep
 their existing semantics. Do not use this configuration to restrict an
 existing member or as a cluster-wide read or revocation policy.
+
+
+Current-caller database capabilities
+====================================
+
+A signed-in client can request
+``GET /_doedb_capabilities/{encoded-db}?doc_id={encoded-id}`` after opening a
+known database. Encode the database name as one path component and the
+optional document ID as a query parameter. This top-level clustered HTTP
+route does not consume a document ID. The built-in handler sends a successful JSON reply with
+``Cache-Control: private, no-store``. For example, a standalone reader with
+access to the standard routes can receive::
+
+    {"version":1,"operations":["list_documents","read_document","read_attachment"]}
+
+``list_documents`` describes the global ``_all_docs`` operation. The other
+two entries describe ordinary document and attachment GETs for the supplied
+document ID. Authenticated callers already admitted by CouchDB membership
+(including on a public database) or administrative access can additionally
+receive ``submit_document`` for an ordinary PUT to that ID. Without a
+document ID only the index operation is considered. Checking an ID never
+looks up the document. A reported operation describes database-level
+admission at request time. Existence, attachment names, conflicts,
+validation functions and the caller's next authorization check still apply.
+
+The endpoint omits operations handled by custom database routes. Anonymous
+callers, missing or inaccessible databases, system databases and unsupported
+authorizers receive the same generic 404 from the handler. Authentication
+required before dispatch can still return 401. The reply contains no database
+list, security object, grant source or principals.
+
+This version supports chttpd cookie and Basic authentication handlers. A custom
+handler anywhere in the chain or a change since listener startup makes the
+report unavailable. Database names must begin with an ASCII lowercase letter.
+The endpoint also withholds the report when any of these EPI hooks is configured:
+
+* ``chttpd_auth`` — ``authenticate/1`` or ``authorize/1``
+* ``chttpd`` — ``before_request/1`` or ``before_response/4``
+* ``couch_db`` — ``validate_dbname/2`` or ``check_is_admin/1``
+
+Ordinary database requests still use Fabric admission and its existing
+database-level checks. A capability request using ``Prefer: return=minimal``
+always receives the generic 404, regardless of the configured response-header
+list. Clients that need the report should omit this preference. The server
+matches the entire header value case-insensitively.
+The no-store directive applies to the built-in response. An operator-controlled
+plugin or reverse proxy can rewrite the final HTTP response and its headers.
+
+V2 clients may use recognized entries to show controls, discard the response
+when the session or database changes, and refresh after a denial. Treat absent
+entries, unknown schema versions and unavailable endpoints as unknown. This
+version makes no claims about Mango, design views, partition routes,
+replication or administrative operations. Every data request retains its own
+authorization checks.

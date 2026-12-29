@@ -11,7 +11,7 @@
 % the License.
 
 -module(chttpd_additional_reader).
--export([authorize/2]).
+-export([authorize/2, with_granted_shard/4, eligible_database/1]).
 
 -include_lib("couch/include/couch_db.hrl").
 
@@ -31,14 +31,18 @@ authorize(
         false ->
             throw(Denial);
         true ->
-            case config:get("doedb_additional_readers", binary_to_list(Name)) of
-                undefined ->
-                    throw(Denial);
-                Json ->
-                    Uuid = granted_uuid(Json, User, Roles, Denial),
-                    Serve = fun() -> serve(Name, Req, Uuid, Denial) end,
-                    {additional_reader, Req, Serve, Denial}
-            end
+            Uuid = policy_uuid(Name, User, Roles, Denial),
+            Serve = fun() ->
+                [Route | _] = Path,
+                case chttpd_handlers:db_handler(Route, default) of
+                    default ->
+                        Run = fun(Db) -> chttpd_db:db_req(Req, Db) end,
+                        with_shard(Name, Req#httpd.user_ctx, Uuid, Denial, Run);
+                    _ ->
+                        throw(Denial)
+                end
+            end,
+            {additional_reader, Req, Serve, Denial}
     end;
 authorize(_, Denial) ->
     throw(Denial).
@@ -49,6 +53,18 @@ supported_read('GET', [<<First, _/binary>> | _]) when First =/= $_ ->
     true;
 supported_read(_, _) ->
     false.
+
+with_granted_shard(Name, #user_ctx{name = User, roles = Roles} = Ctx, Denial, Fun) when
+    is_binary(User), is_list(Roles)
+->
+    Uuid = policy_uuid(Name, User, Roles, Denial),
+    with_shard(Name, Ctx, Uuid, Denial, Fun).
+
+policy_uuid(Name, User, Roles, Denial) ->
+    case config:get("doedb_additional_readers", binary_to_list(Name)) of
+        undefined -> throw(Denial);
+        Json -> granted_uuid(Json, User, Roles, Denial)
+    end.
 
 granted_uuid(Json, User, Roles, Denial) ->
     %% Retain duplicate keys during decoding. Ambiguous and unsupported
@@ -76,11 +92,8 @@ granted_uuid(Json, User, Roles, Denial) ->
             throw(Denial)
     end.
 
-serve(Name, #httpd{path_parts = [Name, Route | _]} = Req, Uuid, Denial) ->
-    case
-        eligible_database(Name) andalso mem3:nodes() =:= [node()] andalso
-            chttpd_handlers:db_handler(Route, default) =:= default
-    of
+with_shard(Name, Ctx, Uuid, Denial, Fun) ->
+    case eligible_database(Name) andalso mem3:nodes() =:= [node()] of
         true -> ok;
         false -> throw(Denial)
     end,
@@ -98,7 +111,7 @@ serve(Name, #httpd{path_parts = [Name, Route | _]} = Req, Uuid, Denial) ->
             of
                 {{[{Local, [Range]}]}, {[{Range, [Local]}]}} ->
                     [Shard] = mem3_util:build_ordered_shards(Name, Props),
-                    serve_shard(mem3:name(Shard), Req, Uuid, Denial);
+                    serve_shard(mem3:name(Shard), Ctx, Uuid, Denial, Fun);
                 _ ->
                     throw(Denial)
             end;
@@ -106,12 +119,12 @@ serve(Name, #httpd{path_parts = [Name, Route | _]} = Req, Uuid, Denial) ->
             throw(Denial)
     end.
 
-serve_shard(Shard, #httpd{user_ctx = Ctx} = Req, Uuid, Denial) ->
+serve_shard(Shard, Ctx, Uuid, Denial, Fun) ->
     case couch_db:open_int(Shard, [{user_ctx, Ctx}]) of
         {ok, Db} ->
             try
                 case couch_db:get_uuid(Db) =:= Uuid andalso not couch_db:is_system_db(Db) of
-                    true -> chttpd_db:db_req(Req, Db);
+                    true -> Fun(Db);
                     false -> throw(Denial)
                 end
             after

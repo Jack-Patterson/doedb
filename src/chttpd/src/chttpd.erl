@@ -427,7 +427,7 @@ handle_req_after_auth(HandlerKey, HttpReq) ->
         ),
         AuthorizedReq = chttpd_auth:authorize(
             possibly_hack(HttpReq),
-            fun chttpd_auth_request:authorize_request/1
+            default_authorizer(HandlerFun)
         ),
         case AuthorizedReq of
             {additional_reader, ReadReq, Serve, Denial} ->
@@ -441,6 +441,14 @@ handle_req_after_auth(HandlerKey, HttpReq) ->
     catch
         ErrorType:Error:Stack ->
             {HttpReq, catch_error(HttpReq, ErrorType, Error, Stack)}
+    end.
+
+%% The capability handler performs its own scoped admission. Bind this
+%% exception to the selected function so extension routes keep their policy.
+default_authorizer(Handler) ->
+    case Handler =:= fun chttpd_capabilities:handle_req/1 of
+        true -> fun(Req) -> Req end;
+        false -> fun chttpd_auth_request:authorize_request/1
     end.
 
 nonce(MochiReq) ->
@@ -658,14 +666,29 @@ extract_cookie(#httpd{mochi_req = MochiReq}) ->
 set_auth_handlers() ->
     AuthenticationDefault =  "{chttpd_auth, cookie_authentication_handler},
       {chttpd_auth, default_authentication_handler}",
-    AuthenticationSrcs = couch_httpd:make_fun_spec_strs(
-        config:get("chttpd", "authentication_handlers", AuthenticationDefault)),
+    Configured = config:get("chttpd", "authentication_handlers"),
+    Spec = case Configured of undefined -> AuthenticationDefault; _ -> Configured end,
+    AuthenticationSrcs = couch_httpd:make_fun_spec_strs(Spec),
     AuthHandlers = lists:map(
         fun(A) -> {auth_handler_name(A), couch_httpd:make_arity_1_fun(A)} end, AuthenticationSrcs),
     AuthenticationFuns = AuthHandlers ++ [
         fun chttpd_auth:party_mode_handler/1 %% must be last
     ],
+    %% Keep the report tied to the functions actually installed by this listener.
+    %% Handler names alone discard the module and are insufficient for this check.
+    ReportChain = case lists:all(fun supported_report_auth/1, AuthenticationSrcs) of
+        true -> {Configured, AuthenticationFuns};
+        false -> unsupported
+    end,
+    ok = application:set_env(chttpd, capability_auth_handlers, ReportChain),
     ok = application:set_env(chttpd, auth_handlers, AuthenticationFuns).
+
+supported_report_auth(Spec) ->
+    case couch_util:parse_term(Spec) of
+        {ok, {chttpd_auth, cookie_authentication_handler}} -> true;
+        {ok, {chttpd_auth, default_authentication_handler}} -> true;
+        _ -> false
+    end.
 
 % SpecStr is a string like "{my_module, my_fun}"
 % Takes the first token of the function name in front '_' as auth handler name
