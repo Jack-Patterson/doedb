@@ -8,7 +8,7 @@ The existing /_utils/ entry serves Fauxton. DoeDB pins v1.3.6 in rebar.config.sc
 | Database directory, paging, jump by name, metadata, create, delete and partitioned databases | databases | Server directory, key-based paging and direct open |
 | Document lists, global and partition navigation, JSON editor, create, copy, delete, attachment handling and revision browser | documents | Global list, paging, exact JSON/field inspection, create, revision-checked edit and confirmed delete for ordinary documents |
 | Changes feed and design document metadata | documents/routes-documents.js | Classic |
-| Create, edit and query map/reduce views | documents/routes-index-editor.js | Classic |
+| Create, edit and query map/reduce views | documents/routes-index-editor.js | Discover and run existing database-wide views. Use classic to create or edit views and query within a partition. |
 | Mango selectors, index creation and find | documents/routes-mango.js | Run and explain Mango queries in accessible databases. Index management in classic. |
 | Search index creation, editing and search queries | search | Classic |
 | Database security roles, members and administrators | permissions | Classic |
@@ -126,3 +126,22 @@ to exercise a shard-bound document reader. After removing ordinary membership,
 the test checks that the next query page is denied, earlier matches clear,
 and the reader can reopen a document. An attempted edit must return 403 and
 leave the stored revision and content intact. The fixture removes its temporary grant.
+
+## Named views
+
+On a signed-in database page, open **Named views** and choose **Discover views**.
+V2 lists map/reduce views from 30 design documents at a time. Use **Next design
+documents** to see the next batch and **Discover views** to return to the first.
+Choose map rows, or a total or grouped result when the view defines a reducer.
+Leave the key blank to read all keys within the row limit, or enter an exact JSON
+key, including `null`. V2 sends the key as typed. Each explicit GET requests at
+most 50 rows. If 50 rows arrive, more may match. Duplicate emissions remain
+separate, and **Raw view response** shows the returned JSON text.
+V2 runs database-wide views. Discovery also lists partition-local views. Explicit
+partition-local definitions are labeled. A design that omits the setting inherits
+the database default. Use classic to choose a partition. Server permissions apply
+to discovery and execution.
+
+Run `python test/doedb-v2/views.py` with the same disposable credentials and
+screenshot directory as the Mango suite. Set `DOE_TEST_ADDITIONAL_READER=1`
+on a standalone node to include its document-only reader grant.

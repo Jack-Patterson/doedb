@@ -6,6 +6,7 @@
 <title>Databases · DoeDB</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="workspace.css">
+<script defer src="views.js"></script>
 <script defer src="find.js"></script>
 <script defer src="documents.js"></script>
 <script defer src="workspace.js"></script>
@@ -40,6 +41,21 @@
 <p id="find-status" aria-live="polite"></p>
 <div id="find-results"></div>
 <button id="more-matches" type="button" aria-describedby="paging-note" hidden>Next results page</button>
+</details>
+<details id="views" hidden>
+<summary>Named views</summary>
+<p id="view-scope">V2 runs database-wide views. Discovery also lists views that require a partition. To run one, choose a partition in the <a href="../">classic interface</a>.</p>
+<button id="discover-views" type="button">Discover views</button>
+<button id="next-designs" type="button" hidden>Next design documents</button>
+<div id="view-controls" hidden>
+<label for="named-view">Design document and view</label><select id="named-view" aria-describedby="view-scope"></select>
+<label for="view-mode">Show</label><select id="view-mode"></select>
+<label for="view-key">Exact key (optional JSON)</label>
+<textarea id="view-key" rows="2" spellcheck="false" autocomplete="off" placeholder='For example, ["north", 7]'></textarea>
+<button id="run-view" type="button">Run view</button>
+</div>
+<p id="view-status" aria-live="polite"></p>
+<div id="view-results"></div>
 </details>
 <div id="panes">
 <section aria-labelledby="section">

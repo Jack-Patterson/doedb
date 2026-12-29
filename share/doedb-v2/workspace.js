@@ -221,6 +221,7 @@ async function load() {
         detail.hidden = false;
         if (signedIn) {
           enableExplain();
+          enableViews();
           if (!db.startsWith("_")) enableDocumentAction("new-document");
         }
       }
