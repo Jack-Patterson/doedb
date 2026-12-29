@@ -11,7 +11,7 @@ The existing /_utils/ entry serves Fauxton. DoeDB pins v1.3.6 in rebar.config.sc
 | Create, edit and query map/reduce views | documents/routes-index-editor.js | Discover and run existing database-wide views. Use classic to create or edit views and query within a partition. |
 | Mango selectors, index creation and find | documents/routes-mango.js | Run and explain Mango queries in accessible databases. Inspect native indexes and create a JSON index. Use classic for other index management. |
 | Search index creation, editing and search queries | search | Classic |
-| Database security roles, members and administrators | permissions | Classic |
+| Database security roles, members and administrators | permissions | Inspect native administrator and member lists and the raw object. Change permissions in classic. |
 | Replication form, jobs and status | replication | Classic |
 | Active task list and task details | activetasks | Classic |
 | Single-node and cluster setup | setup | Classic |
@@ -22,9 +22,17 @@ The existing /_utils/ entry serves Fauxton. DoeDB pins v1.3.6 in rebar.config.sc
 
 ## Remaining parity priorities
 
-1. Database permissions and account management. Classic exposes database members, roles and administrators, plus login, logout, password and administrator flows. V2 supports sign-in and document submission hints. Database security editing, user/role management, logout and password changes remain outside V2.
+1. Account and database permission management. V2 supports database permission inspection. Database security editing, account creation, user/role assignment, logout and password changes remain gaps.
 2. Document and query workflows. V2 covers ordinary document CRUD, Mango find/explain, JSON index creation and database-wide named views. Attachment upload/download management, conflict and revision browsing, partition navigation and design/view editing remain gaps.
 3. Server operations. Replication jobs, active tasks, maintenance, cluster setup/configuration and CORS remain classic workflows.
+
+## Database permissions
+
+On a signed-in database document list, expand **Database permissions** and choose **Read permissions**. V2 fetches the native security object and rechecks the signed-in account before displaying its administrator and member lists. The response is a snapshot. Another administrator can change the object or replace the database while a read is in flight. Expand the raw JSON for custom fields, legacy layouts and exact numeric values. Null or malformed standard fields display as raw JSON without a list summary. A new read, closing the panel or hiding the page clears the displayed object.
+
+Security changes remain in classic. The native capability report identifies supported application routes but has no security-edit operation or database incarnation identifier. The clustered database report derives `instance_start_time` from a shard suffix with one-second precision. A replacement database can have the same name, layout, timestamp and security object. A reviewed editor would need a reliable incarnation identifier and an explicit eligibility signal for this operation. The native whole-object PUT also has no revision precondition for concurrent changes.
+
+The disposable Chromium check `python test/doedb-v2/security.py` uses the same test URL, member, administrator and screenshot environment as the database creation suite.
 
 ## Create a database
 

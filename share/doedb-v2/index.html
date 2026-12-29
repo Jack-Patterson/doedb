@@ -6,6 +6,7 @@
 <title>Databases · DoeDB</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="workspace.css">
+<script defer src="security.js"></script>
 <script defer src="databases.js"></script>
 <script defer src="indexes.js"></script>
 <script defer src="views.js"></script>
@@ -41,6 +42,17 @@
 <button type="button" id="read-db" hidden>Check current database</button>
 </div>
 <details id="db-info" hidden><summary>Database details</summary><p aria-live="polite"></p></details>
+<details id="security" hidden>
+<summary>Database permissions</summary>
+<p>Inspect administrator and member lists. Use the classic interface to change database permissions.</p>
+<button type="button" id="security-read">Read permissions</button>
+<p id="security-status" aria-live="polite"></p>
+<div id="security-data" hidden>
+<dl id="security-summary"></dl>
+<details id="security-raw"><summary>Security snapshot (raw JSON)</summary>
+<pre id="security-object" tabindex="0" role="region" aria-label="Security snapshot"></pre></details>
+</div>
+</details>
 <form id="signin" method="post" action="../../_session" aria-labelledby="signin-title" hidden>
 <h2 id="signin-title">Sign in to this workspace</h2>
 <div class="credentials">
