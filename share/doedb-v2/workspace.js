@@ -283,7 +283,10 @@ async function load() {
       if (!record) throw Object.assign(new Error(), {status: 404});
       inspectDocument(record);
       if (!receipt.hidden) receipt.append(" The current live revision is shown in the inspector.");
-      if (caller && !db.startsWith("_") && editableId(doc)) enableExistingDocument(record, caller);
+      if (caller && !db.startsWith("_") && editableId(doc)) {
+        enableExistingDocument(record, caller);
+        enableAttachments(record, caller);
+      }
     } catch (error) {
       showError(error, detailStatus, detailResults);
     }
