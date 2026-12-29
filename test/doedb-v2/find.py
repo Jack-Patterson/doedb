@@ -51,16 +51,26 @@ def check_reader_edit(page, fixture):
     doc_url = db_url + "/" + quote(ids[0], safe="")
     original = fixture.get(doc_url).json()
     page.goto(workspace)
-    page.locator("#results").get_by_role("link", name=ids[0], exact=True).click()
+    with page.expect_response(lambda r: "/_doedb_capabilities/" in r.url) as report:
+        page.locator("#results").get_by_role("link", name=ids[0], exact=True).click()
+    assert report.value.status == 200 and report.value.json()["document_submission"] == "not_admitted"
     expect(page.locator("#document-json")).to_contain_text(original["_rev"])
-    page.locator("#edit-document").click()
-    draft = '{"note":"synthetic attempted edit"}'
-    page.locator("#draft").fill(draft)
-    with page.expect_response(lambda r: r.request.method == "PUT" and r.url.split("?")[0] == doc_url) as write:
-        page.locator("#save-document").click()
-    assert write.value.status == 403
-    expect(page.locator("#editor-message")).to_contain_text("The server denied this change.")
-    expect(page.locator("#draft")).to_have_value(draft)
+    note = page.locator("#edit-hint")
+    expect(note).to_contain_text("cannot submit edits to this document")
+    review = page.get_by_role("button", name="Review document", exact=True)
+    expect(review).to_have_accessible_description(note.inner_text())
+    review.press("Enter")
+    expect(page.locator("#draft")).to_have_attribute("readonly", "")
+    expect(page.locator("#save-document")).to_be_disabled()
+    expect(page.locator("#delete-document")).to_be_enabled()
+    page.locator("#close-editor").press("Enter")
+    page.set_viewport_size({"width": 360, "height": 740})
+    page.emulate_media(color_scheme="dark")
+    review.scroll_into_view_if_needed()
+    assert page.evaluate("document.documentElement.scrollWidth === innerWidth")
+    page.screenshot(path=evidence / "document-reader-mobile.png")
+    denied = page.request.put(doc_url, params={"rev": original["_rev"]}, data={"note": "fixture"})
+    assert denied.status == 403
     assert fixture.get(doc_url).json() == original
 
 

@@ -8,6 +8,8 @@ from uuid import uuid4
 
 from playwright.sync_api import expect, sync_playwright
 
+from document_hints import check_document_hints
+
 
 base = os.environ["DOE_TEST_URL"].rstrip("/")
 admin = os.environ["DOE_ADMIN_USER"]
@@ -224,9 +226,10 @@ def check_expired_session(browser, fixture):
     page.locator("#new-document").click()
     page.locator("#document-id").fill("expired")
     context.clear_cookies()
-    save(page, 401)
-    expect(page.locator("#editor-message")).to_contain_text("server denied")
-    expect(page.locator("#save-document")).to_be_enabled()
+    page.locator("#save-document").click()
+    expect(page.locator("#editor-message")).to_contain_text("No change was sent")
+    expect(page.locator("#save-document")).to_be_disabled()
+    assert page.request.put(db_url + "/expired", data={"sample": "native expired create"}).status == 401
     assert fixture.get(db_url + "/expired").status == 404
     context.close()
 
@@ -294,7 +297,7 @@ def exercise(browser, fixture):
     page.locator("#field").select_option(index=0)
     expect(inspect).to_contain_text("another session")
     page.locator("#edit-document").click()
-    assert "another session" in draft.input_value()
+    expect(draft).to_have_value(re.compile("another session"))
     newer = fixture.get(doc_url).json()
     newer["observer"] = "third session"
     assert fixture.put(doc_url, data=newer).ok
@@ -342,10 +345,19 @@ def exercise(browser, fixture):
     save(page, 403)
     expect(message).to_contain_text("server denied")
     expect(draft).to_have_value('{"observer":"pending"}')
+    expect(page.locator("#save-document")).to_be_disabled()
+    expect(page.locator("#delete-document")).to_be_disabled()
+    expect(draft).to_have_value('{"observer":"pending"}')
+    assert fixture.get(doc_url).json()["observer"] == "third session"
+    # A separate native denial for deleting an already opened revision.
+    assert fixture.put(db_url + "/_security", data={"members": {"names": [member]}}).ok
+    page.once("dialog", lambda dialog: dialog.accept())
+    page.locator("#close-editor").click()
+    page.locator("#edit-document").click()
+    assert fixture.put(db_url + "/_security", data={"members": {"names": ["elsewhere"]}}).ok
     confirm_delete(page, 403)
     expect(message).to_contain_text("server denied")
-    page.locator("#cancel-delete").click()
-    expect(draft).to_have_value('{"observer":"pending"}')
+    expect(page.locator("#delete-document")).to_be_disabled()
     assert fixture.get(doc_url).json()["observer"] == "third session"
     context.close()
 
@@ -360,6 +372,7 @@ def exercise(browser, fixture):
     draft.fill('{"station":"A"}')
     save(page)
     expect(page.locator("#document-json")).to_contain_text('"station": "A"')
+    expect(page.locator("#edit-hint")).to_contain_text("advertises submitting edits")
     page.locator("#edit-document").click()
     draft.fill('{"station":"B"}')
     save(page)
@@ -380,6 +393,7 @@ with sync_playwright() as runtime:
         assert fixture.put(db_url + "/_security", data={"members": {"names": [member]}}).ok
         browser = runtime.chromium.launch(executable_path=os.getenv("CHROMIUM"))
         exercise(browser, fixture)
+        check_document_hints(browser, fixture, base, evidence)
         browser.close()
     finally:
         assert fixture.delete(db_url).ok

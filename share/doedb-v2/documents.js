@@ -4,15 +4,117 @@ function editableId(id) {
   return routableDatabase(id) && !id.startsWith("_");
 }
 
-function enableDocumentAction(buttonId, record) {
-  const button = document.getElementById(buttonId);
-  button.hidden = false;
-  button.onclick = () => openDocumentEditor(record);
+// A separate cookie-authenticated request verifies the name captured when
+// this workspace loaded. The server authorizes the subsequent mutation.
+async function checkActionCaller(caller) {
+  const controller = new AbortController();
+  const cancel = () => controller.abort();
+  window.addEventListener("pagehide", cancel);
+  document.addEventListener("visibilitychange", cancel);
+  try {
+    const name = await sessionName(controller);
+    return name === caller ? "verified" : "denied";
+  } catch {
+    return "unverified";
+  } finally {
+    window.removeEventListener("pagehide", cancel);
+    document.removeEventListener("visibilitychange", cancel);
+  }
 }
 
-function openDocumentEditor(record) {
+function enableNewDocument(caller) {
+  const button = document.getElementById("new-document");
+  button.hidden = false;
+  button.onclick = async () => {
+    if (button.disabled) return;
+    button.disabled = true;
+    const status = await checkActionCaller(caller);
+    button.disabled = false;
+    if (status === "verified") openDocumentEditor(caller);
+    else {
+      button.textContent = "Reload database to check current access";
+      button.onclick = () => location.reload();
+    }
+  };
+}
+
+// The v1 hint describes ordinary PUT admission for this ID only.
+function documentEditHint(report) {
+  if (report?.version === 1) {
+    if (report.document_submission === "admitted") return "submit";
+    if (report.document_submission === "not_admitted") return "read";
+  }
+  return "unknown";
+}
+
+function enableExistingDocument(record, caller) {
+  const button = document.getElementById("edit-document");
+  const note = document.getElementById("edit-hint");
+  const reload = document.getElementById("reload-document");
+  reload.onclick = () => location.reload();
+  const copy = {
+    checking: "Checking edit availability…",
+    read: "The server reports that this session cannot submit edits to this document.",
+    submit: "The server advertises submitting edits and checks each change when you send it.",
+    unknown: "Edit capability unavailable. You can try editing. The server checks each change.",
+    unverified: "Could not verify the current session. Reopen the document to check current access.",
+    denied: "Reopen the document to check current access."
+  };
+  const url = new URL("../../_doedb_capabilities/" + encodeURIComponent(db), location.href);
+  url.searchParams.set("doc_id", doc);
+  let active;
+  const hint = {state: "checking", onChange: null, invalidate};
+  function apply(state) {
+    hint.state = state;
+    note.textContent = copy[state];
+    reload.hidden = state !== "unverified" && state !== "denied";
+    button.disabled = state === "checking" || !reload.hidden;
+    button.textContent = state === "read" ? "Review document" : "Edit document";
+    hint.onChange?.(state, copy[state]);
+  }
+  function invalidate(state) {
+    active?.abort();
+    active = null;
+    apply(state);
+  }
+  async function refresh() {
+    if (!reload.hidden) return;
+    invalidate("checking");
+    const capability = new AbortController();
+    active = capability;
+    const state = documentEditHint(await readTimedJson(url, capability).catch(() => null));
+    if (active !== capability) return;
+    // Verify the caller after all asynchronous document and hint reads, even
+    // when the endpoint is missing. No hint establishes the session identity.
+    const session = new AbortController();
+    active = session;
+    const name = await sessionName(session).catch(() => undefined);
+    if (active !== session) return;
+    active = null;
+    if (name === undefined) apply("unverified");
+    else apply(name === caller ? state : "denied");
+    return name === caller;
+  }
+  function suspend() {
+    if (reload.hidden) invalidate("checking");
+  }
+  button.hidden = note.hidden = false;
+  button.onclick = async () => {
+    if (!button.disabled && await refresh() && !button.disabled) openDocumentEditor(caller, record, hint);
+  };
+  window.addEventListener("pagehide", suspend);
+  window.addEventListener("pageshow", event => { if (event.persisted) refresh(); });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) suspend();
+    else refresh();
+  });
+  refresh();
+}
+
+function openDocumentEditor(caller, record, hint) {
   const get = id => document.getElementById(id);
   const dialog = get("document-editor");
+  if (dialog.open) return;
   const draft = get("draft");
   const idInput = get("document-id");
   const controls = get("editor-fields");
@@ -85,7 +187,10 @@ function openDocumentEditor(record) {
     }
   }
   window.addEventListener("beforeunload", warnBeforeLeaving);
-  dialog.onclose = () => window.removeEventListener("beforeunload", warnBeforeLeaving);
+  dialog.onclose = () => {
+    window.removeEventListener("beforeunload", warnBeforeLeaving);
+    if (hint) hint.onChange = null;
+  };
   dialog.oncancel = event => { event.preventDefault(); close(); };
   get("close-editor").onclick = close;
   get("delete-document").onclick = () => {
@@ -96,7 +201,7 @@ function openDocumentEditor(record) {
     get("cancel-delete").focus();
   };
   get("cancel-delete").onclick = () => {
-    if (busy) return;
+    if (busy || stale) return;
     confirmation.hidden = true;
     controls.disabled = false;
     get("delete-document").focus();
@@ -104,6 +209,8 @@ function openDocumentEditor(record) {
 
   function requireReview(id, feedback) {
     stale = true;
+    controls.disabled = false;
+    get("confirm-delete").disabled = true;
     confirmation.hidden = true;
     message.textContent = feedback;
     draft.readOnly = true;
@@ -111,14 +218,15 @@ function openDocumentEditor(record) {
     get("generate-id").disabled = true;
     get("save-document").disabled = true;
     get("delete-document").disabled = true;
-    get("latest-document").href = route({db, doc: id});
-    get("close-editor").textContent = "Close and reload document";
-    get("conflict-actions").hidden = false;
-    get("latest-document").focus();
+    get("latest-document").href = id ? route({db, doc: id}) : location.href;
+    get("close-editor").textContent = id ? "Close and reload document" : "Close and reload workspace";
+    get("conflict-actions").hidden = !id;
+    (id ? get("latest-document") : draft).focus();
   }
 
   async function submit(deleting) {
     if (busy || stale || hasUnknownMetadata) return;
+    if (deleting ? confirmation.hidden || get("confirm-delete").disabled : get("save-document").disabled) return;
     let id = editing ? doc : idInput.value;
     if (!editing && !id) {
       // Show and retain the generated ID even if the response is lost.
@@ -155,6 +263,23 @@ function openDocumentEditor(record) {
     busy = true;
     controls.disabled = true;
     get("confirm-delete").disabled = true;
+    message.textContent = "Checking current session…";
+    const status = await checkActionCaller(caller);
+    if (status !== "verified" || stale || hint?.state === "checking") {
+      busy = false;
+      if (!stale) {
+        const changed = status === "denied";
+        requireReview(editing ? id : null, (changed ? "Access changed." : "Could not verify the session.") +
+          " No change was sent. Your draft stays here.");
+        hint?.invalidate(changed ? "denied" : "unverified");
+      }
+      return;
+    }
+    if (!deleting && hint?.state === "read") {
+      busy = false;
+      requireReview(id, "The current report does not admit submitting edits. Your draft stays here.");
+      return;
+    }
     message.textContent = deleting ? "Deleting…" : "Saving…";
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 30000);
@@ -172,7 +297,11 @@ function openDocumentEditor(record) {
       } else if (response.status === 409) {
         message.textContent = "That document ID already exists. Choose a different ID.";
       } else if ([401, 403].includes(response.status)) {
-        message.textContent = "The server denied this change. Your draft is still here.";
+        const denied = "The server denied this change (HTTP " + response.status + "). Your draft is still here.";
+        if (editing) {
+          requireReview(id, denied);
+          hint.invalidate("denied");
+        } else message.textContent = denied;
       } else if ([200, 201].includes(response.status)) {
         const result = await response.json();
         if (result.ok !== true || result.id !== id || typeof result.rev !== "string") throw new Error();
@@ -199,7 +328,7 @@ function openDocumentEditor(record) {
       clearTimeout(timeout);
       busy = false;
       controls.disabled = !confirmation.hidden;
-      get("confirm-delete").disabled = false;
+      get("confirm-delete").disabled = stale || hint?.state === "checking";
     }
   }
   idInput.readOnly = false;
@@ -209,6 +338,32 @@ function openDocumentEditor(record) {
   get("delete-document").disabled = false;
   get("save-document").onclick = () => submit(false);
   get("confirm-delete").onclick = () => submit(true);
+  const hintText = get("editor-hint");
+  hintText.hidden = !hint;
+  if (hint) {
+    hint.onChange = (state, text) => {
+      hintText.textContent = text;
+      if (stale) return;
+      if (state === "denied" || state === "unverified") {
+        requireReview(doc, (state === "denied" ? "Access changed." : "Could not verify the session.") +
+          " Your draft stays here while you review the current document.");
+      } else {
+        const checking = state === "checking";
+        if (checking && !busy && !confirmation.hidden) {
+          confirmation.hidden = true;
+          controls.disabled = hasUnknownMetadata;
+          draft.focus();
+        }
+        get("delete-document").disabled = checking;
+        get("confirm-delete").disabled = busy || checking;
+        const locked = checking || state === "read";
+        get("editor-heading").textContent = state === "read" ? "Review document" : "Edit document";
+        draft.readOnly = locked;
+        get("save-document").disabled = locked;
+      }
+    };
+    hint.onChange(hint.state, get("edit-hint").textContent);
+  }
   dialog.showModal();
   (editing ? draft : idInput).focus();
 }

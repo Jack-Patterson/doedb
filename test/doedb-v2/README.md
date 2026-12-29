@@ -161,3 +161,22 @@ no credentials or request body. Use classic
 for deletion or working in a specific design document.
 
 Run `python test/doedb-v2/indexes.py` with the disposable browser fixture settings.
+
+## Existing document editing hints
+
+On a signed-in, ordinary document inspector, V2 checks the v1 capability report
+for that database and document ID. An explicit `document_submission: "not_admitted"`
+opens a read-only draft in **Review document**. An explicit `"admitted"` hint
+offers **Edit document**. Unknown schemas, custom routes and unavailable reports
+keep the existing edit workflow after V2 verifies the current caller. An
+unverified or changed session requires reloading the document. Every submitted change still requires native
+authorization and validation. The report does not describe deletion, creation,
+Mango or views. An actual denied edit or deletion keeps the draft available to
+copy and requires a fresh document review. Hints are transient and refreshed
+when the tab becomes visible again.
+
+Opening a document editor and confirming a create, save or deletion rechecks
+the signed-in name from the original workspace. A failed check or a different
+caller stops the action and requires a fresh load. The session check and write
+are separate HTTP requests. A cookie can still change between them, and the
+server authorizes the write with the credentials it actually receives.

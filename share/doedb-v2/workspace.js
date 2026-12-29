@@ -189,16 +189,38 @@ signin.addEventListener("submit", async event => {
   password.focus();
 });
 
+async function readTimedJson(url, controller) {
+  const timer = setTimeout(() => controller.abort(), 5000);
+  try {
+    const response = await fetch(url, {cache: "no-store", credentials: "same-origin", mode: "same-origin",
+      redirect: "error", headers: {Accept: "application/json"}, signal: controller.signal});
+    if (response.status !== 200) throw Object.assign(new Error(), {status: response.status});
+    const report = await response.json();
+    if (controller.signal.aborted) throw new Error();
+    return report;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function sessionName(controller) {
+  const report = await readTimedJson("../../_session", controller);
+  const ctx = report?.userCtx;
+  if (report?.ok !== true || !ctx || !Array.isArray(ctx.roles) ||
+      !ctx.roles.every(role => typeof role === "string") ||
+      !(ctx.name === null || (typeof ctx.name === "string" && ctx.name.length))) throw new Error();
+  return ctx.name;
+}
+
 let guest = false;
 
 async function load() {
-  let signedIn = false;
+  let caller;
   const identity = document.querySelector("#identity");
   try {
-    const {userCtx} = await read("_session");
-    signedIn = typeof userCtx.name === "string" && userCtx.name.length > 0;
-    guest = userCtx.name === null;
-    identity.textContent = !guest ? "Signed in as " + userCtx.name : "Browsing as a guest";
+    caller = await sessionName(new AbortController());
+    guest = caller === null;
+    identity.textContent = !guest ? "Signed in as " + caller : "Browsing as a guest";
   } catch (error) {
     guest = error.status === 401;
     identity.textContent = "Session details unavailable";
@@ -219,11 +241,11 @@ async function load() {
         const page = await read(path + query);
         list(page.rows.map(row => row.id));
         detail.hidden = false;
-        if (signedIn) {
+        if (caller) {
           enableExplain();
           enableViews();
           enableIndexes();
-          if (!db.startsWith("_")) enableDocumentAction("new-document");
+          if (!db.startsWith("_")) enableNewDocument(caller);
         }
       }
     } catch (error) {
@@ -256,7 +278,7 @@ async function load() {
       if (!record) throw Object.assign(new Error(), {status: 404});
       inspectDocument(record);
       if (!receipt.hidden) receipt.append(" The current live revision is shown in the inspector.");
-      if (signedIn && !db.startsWith("_") && editableId(doc)) enableDocumentAction("edit-document", record);
+      if (caller && !db.startsWith("_") && editableId(doc)) enableExistingDocument(record, caller);
     } catch (error) {
       showError(error, detailStatus, detailResults);
     }

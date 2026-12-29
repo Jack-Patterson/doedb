@@ -91,11 +91,14 @@
 </div>
 <p id="delete-result" aria-live="polite" hidden></p>
 <div id="detail-results"></div>
-<button class="document-action" id="edit-document" hidden>Edit document</button></section>
+<p id="edit-hint" class="edit-hint" aria-live="polite" hidden></p>
+<button class="document-action" aria-describedby="edit-hint" id="edit-document" hidden>Edit document</button>
+<button class="document-action" id="reload-document" hidden>Reload document</button></section>
 </div>
 <dialog id="document-editor" aria-labelledby="editor-heading">
 <h2 id="editor-heading"></h2>
 <p id="editor-context"></p>
+<p id="editor-hint" aria-live="polite" hidden></p>
 <fieldset id="editor-fields">
 <div id="create-id">
 <label for="document-id">Document ID (optional)</label>
@@ -104,7 +107,7 @@
 <p id="id-help">Leave blank for an automatic ID. In a partitioned database, enter a full ID or type a prefix such as north: and choose Generate ID.</p>
 </div>
 <label for="draft">Document fields (JSON object)</label>
-<textarea id="draft" rows="12" spellcheck="false" autocomplete="off"></textarea>
+<textarea id="draft" aria-describedby="editor-hint metadata-note" rows="12" spellcheck="false" autocomplete="off"></textarea>
 <p id="metadata-note"></p>
 <div class="editor-actions">
 <button id="save-document">Save document</button><button id="delete-document" hidden>Delete revision…</button>
