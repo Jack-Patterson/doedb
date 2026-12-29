@@ -225,6 +225,7 @@ async function load() {
     guest = error.status === 401;
     identity.textContent = "Session details unavailable";
   }
+  if (catalog && caller) enableDatabaseCreation(caller);
   if (!catalog && !routableDatabase(db)) {
     statusLine.textContent = "Invalid database name.";
     return;
@@ -240,6 +241,7 @@ async function load() {
       } else {
         const page = await read(path + query);
         list(page.rows.map(row => row.id));
+        if (doc === null) enableDatabaseDetails(caller);
         detail.hidden = false;
         if (caller) {
           enableExplain();

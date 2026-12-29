@@ -6,6 +6,7 @@
 <title>Databases · DoeDB</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="workspace.css">
+<script defer src="databases.js"></script>
 <script defer src="indexes.js"></script>
 <script defer src="views.js"></script>
 <script defer src="find.js"></script>
@@ -18,6 +19,28 @@
 <nav aria-label="Breadcrumb" id="trail"></nav>
 <div class="heading"><h1></h1><p id="identity"></p></div>
 <form id="open" hidden><label for="database">Open a database by name</label><div class="fields"><input id="database" required placeholder="Database name" spellcheck="false" autocapitalize="none"><button>Open database</button></div></form>
+<div id="db-create" hidden>
+<button type="button" id="start-db">Create database</button>
+<section id="db-options" aria-labelledby="db-heading" hidden>
+<h2 id="db-heading">Create an application database</h2>
+<p>The server checks administrator access. Shards and replicas use server defaults.</p>
+<label for="db-name">New database name</label>
+<input id="db-name" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="db-name-help">
+<p id="db-name-help">Start with a lowercase letter. Use lowercase letters, digits, _, $, (, ), + or -. Separate namespaces with a slash.</p>
+<label for="db-kind">Database type</label>
+<select id="db-kind"><option value="ordinary">Ordinary</option><option value="partitioned">Partitioned</option></select>
+<p>Partitioned databases require a partition prefix on document IDs.</p>
+<button type="button" id="review-db">Review creation</button>
+<button type="button" id="cancel-db">Cancel</button>
+</section>
+<p id="db-message" aria-live="polite"></p>
+<div id="db-confirm" hidden>
+<button type="button" id="back-db">Back</button>
+<button type="button" id="commit-db" aria-describedby="db-message">Confirm creation</button>
+</div>
+<button type="button" id="read-db" hidden>Check current database</button>
+</div>
+<details id="db-info" hidden><summary>Database details</summary><p aria-live="polite"></p></details>
 <form id="signin" method="post" action="../../_session" aria-labelledby="signin-title" hidden>
 <h2 id="signin-title">Sign in to this workspace</h2>
 <div class="credentials">
