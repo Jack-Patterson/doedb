@@ -73,10 +73,10 @@ li :focus-visible {outline-offset:-3px}
   .credentials {display:grid;grid-template-columns:minmax(0,1fr)}
 }
 
-#explain,#views {margin-bottom:1rem;padding:.65rem 1rem;background:var(--panel);border:1px solid var(--line);border-radius:.6rem}
-#explain summary,#views summary {cursor:pointer;color:var(--accent);font-weight:650}
-#views p,#explain p,#explain h3 {margin:.6rem 0;font-size:.9rem}
-#explain textarea,#views textarea {display:block;width:100%;resize:vertical;padding:.6rem;margin-bottom:.6rem;border:1px solid var(--muted);border-radius:.35rem;background:var(--code);color:var(--ink);font:1rem/1.4 ui-monospace,monospace}
+#explain,#views,#indexes {margin-bottom:1rem;padding:.65rem 1rem;background:var(--panel);border:1px solid var(--line);border-radius:.6rem}
+#explain summary,#views summary,#indexes summary {cursor:pointer;color:var(--accent);font-weight:650}
+#indexes p,#views p,#explain p,#explain h3 {margin:.6rem 0;font-size:.9rem}
+#explain textarea,#views textarea,#indexes textarea {display:block;width:100%;resize:vertical;padding:.6rem;margin-bottom:.6rem;border:1px solid var(--muted);border-radius:.35rem;background:var(--code);color:var(--ink);font:1rem/1.4 ui-monospace,monospace}
 .planned-scan code {white-space:pre-wrap;overflow-wrap:anywhere}
 #plan-results details {margin-top:.65rem}
 #plan-results ul {list-style:disc;padding-left:1.5rem;max-height:none}
@@ -120,3 +120,7 @@ li :focus-visible {outline-offset:-3px}
 #view-results ol {padding-left:1.7rem}
 #view-results li {margin-bottom:.5rem}
 #view-results pre {padding:.5rem .8rem}
+
+#indexes h2,#indexes > summary + button {margin-top:.75rem}
+#index-list details {margin:.35rem 0}
+#indexes button:disabled {opacity:.65;cursor:default}

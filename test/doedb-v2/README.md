@@ -9,7 +9,7 @@ The existing /_utils/ entry serves Fauxton. DoeDB pins v1.3.6 in rebar.config.sc
 | Document lists, global and partition navigation, JSON editor, create, copy, delete, attachment handling and revision browser | documents | Global list, paging, exact JSON/field inspection, create, revision-checked edit and confirmed delete for ordinary documents |
 | Changes feed and design document metadata | documents/routes-documents.js | Classic |
 | Create, edit and query map/reduce views | documents/routes-index-editor.js | Discover and run existing database-wide views. Use classic to create or edit views and query within a partition. |
-| Mango selectors, index creation and find | documents/routes-mango.js | Run and explain Mango queries in accessible databases. Index management in classic. |
+| Mango selectors, index creation and find | documents/routes-mango.js | Run and explain Mango queries in accessible databases. Inspect native indexes and create a JSON index. Use classic for other index management. |
 | Search index creation, editing and search queries | search | Classic |
 | Database security roles, members and administrators | permissions | Classic |
 | Replication form, jobs and status | replication | Classic |
@@ -145,3 +145,19 @@ to discovery and execution.
 Run `python test/doedb-v2/views.py` with the same disposable credentials and
 screenshot directory as the Mango suite. Set `DOE_TEST_ADDITIONAL_READER=1`
 on a standalone node to include its document-only reader grant.
+
+## Mango indexes
+
+Open **Mango indexes** on a signed-in database page to read the native inventory.
+Expand a design/name/type entry for its definition, or inspect the complete raw
+response. Creation accepts a native JSON index object with a fields array and
+optional name, JSON type and partitioned flag. Mango derives the design document from the
+request. The same request can reuse an index or update an edited definition at
+that automatic identity. Review the exact request and confirm to submit it once. The server
+enforces access. After a response, V2 reloads the inventory. If the outcome is
+unknown, inspect a fresh inventory and acknowledge it before submitting again.
+A per-database flag in this tab survives navigation and reload. It contains
+no credentials or request body. Use classic
+for deletion or working in a specific design document.
+
+Run `python test/doedb-v2/indexes.py` with the disposable browser fixture settings.

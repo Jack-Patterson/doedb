@@ -6,6 +6,7 @@
 <title>Databases · DoeDB</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="workspace.css">
+<script defer src="indexes.js"></script>
 <script defer src="views.js"></script>
 <script defer src="find.js"></script>
 <script defer src="documents.js"></script>
@@ -56,6 +57,24 @@
 </div>
 <p id="view-status" aria-live="polite"></p>
 <div id="view-results"></div>
+</details>
+<details id="indexes" hidden>
+<summary>Mango indexes</summary>
+<button type="button" id="refresh-indexes">Refresh inventory</button>
+<p id="inventory-status" aria-live="polite"></p>
+<div id="index-list"></div>
+<h2>Define a JSON index</h2>
+<p>Enter an index with a fields array. You can include a name and partitioned flag. Mango derives the design document from the request. Submitting may update an existing index and normally requires database administrator access. Manage existing indexes in the <a href="../">classic interface</a>.</p>
+<label for="index-body">Index request JSON</label>
+<textarea id="index-body" rows="4" autocomplete="off" spellcheck="false" placeholder='{"index":{"fields":["reading"]},"name":"by-reading"}'></textarea>
+<button type="button" id="review-index">Review request</button>
+<div id="index-confirmation" hidden>
+<p id="index-question"></p>
+<button type="button" id="cancel-index">Cancel</button>
+<button type="button" id="create-index" aria-describedby="index-question">Confirm index request</button>
+</div>
+<p id="index-status" aria-live="polite"></p>
+<button type="button" id="checked-indexes" hidden>I reviewed the refreshed inventory</button>
 </details>
 <div id="panes">
 <section aria-labelledby="section">

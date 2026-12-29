@@ -222,6 +222,7 @@ async function load() {
         if (signedIn) {
           enableExplain();
           enableViews();
+          enableIndexes();
           if (!db.startsWith("_")) enableDocumentAction("new-document");
         }
       }
