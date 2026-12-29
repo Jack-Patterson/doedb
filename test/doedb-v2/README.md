@@ -1,11 +1,11 @@
 # DoeDB interface inventory and browser check
 
-The existing /_utils/ entry serves Fauxton. DoeDB pins v1.3.6 in rebar.config.script. The source inventory below follows the default add-ons in settings.json.default.json at Fauxton commit 6a9f4e00e27b51ace3d7bfff022c07da4cd8f356. Only the landing and navigation flows described under verification were exercised in a browser.
+The existing /_utils/ entry serves Fauxton. DoeDB pins v1.3.6 in rebar.config.script. The source inventory below follows the default add-ons in settings.json.default.json at Fauxton commit 6a9f4e00e27b51ace3d7bfff022c07da4cd8f356. The V2 coverage column describes the shipped controls. The local Chromium suites exercise the flows documented below.
 
 | Classic feature | Source under app/addons | V2 coverage |
 | --- | --- | --- |
 | Session login, logout, admin creation and password changes | auth | In-place cookie sign-in preserves the database, page, document and field URL. Classic sign-in is also available. |
-| Database directory, paging, jump by name, metadata, create, delete and partitioned databases | databases | Server directory, key-based paging and direct open |
+| Database directory, paging, jump by name, metadata, create, delete and partitioned databases | databases | Server directory, key-based paging, known-name open, on-demand type and document count, and confirmed ordinary or partitioned database creation. Use classic for deletion and maintenance. |
 | Document lists, global and partition navigation, JSON editor, create, copy, delete, attachment handling and revision browser | documents | Global list, paging, exact JSON/field inspection, create, revision-checked edit and confirmed delete for ordinary documents |
 | Changes feed and design document metadata | documents/routes-documents.js | Classic |
 | Create, edit and query map/reduce views | documents/routes-index-editor.js | Discover and run existing database-wide views. Use classic to create or edit views and query within a partition. |
@@ -19,6 +19,20 @@ The existing /_utils/ entry serves Fauxton. DoeDB pins v1.3.6 in rebar.config.sc
 | Installation checks | verifyinstall | Classic |
 | Documentation and news | documentation, news | Classic |
 | Navigation, notifications, API links and shared controls | fauxton, components | Classic link, native links and status messages |
+
+## Remaining parity priorities
+
+1. Database permissions and account management. Classic exposes database members, roles and administrators, plus login, logout, password and administrator flows. V2 supports sign-in and document submission hints. Database security editing, user/role management, logout and password changes remain outside V2.
+2. Document and query workflows. V2 covers ordinary document CRUD, Mango find/explain, JSON index creation and database-wide named views. Attachment upload/download management, conflict and revision browsing, partition navigation and design/view editing remain gaps.
+3. Server operations. Replication jobs, active tasks, maintenance, cluster setup/configuration and CORS remain classic workflows.
+
+## Create a database
+
+At the signed-in directory, choose **Create database**, enter an application name, select the type and review the exact name and type before confirming. Only partitioned requests send a partition option. The native endpoint checks server administrator access. Known-name navigation remains available when the directory is restricted. Open **Database details** on a database's document list for its current type and count when reported.
+
+A pending request records the application name in this tab’s session storage for the signed-in account. After HTTP 202, 409, 412 or a lost acknowledgement, **Check current database** performs a fresh read before another request. Finding a database does not prove which request created it. A 404 only describes that read. The prior request can still be in flight. V2 verifies the current account after reading before clearing its pending receipt. Session checks and database requests are separate HTTP requests. A cookie can change between them.
+
+Run `python test/doedb-v2/databases.py` with the same disposable administrator, ordinary member, URL, Chromium and screenshots environment as the document write suite. The suite compares the persisted shard and replica counts with a direct native PUT that uses the same server defaults. To exercise a nondefault shard count on one disposable node, configure `[cluster]` with `q = 4` and `n = 1`.
 
 ## Ordinary-account landing
 

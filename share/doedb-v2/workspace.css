@@ -127,3 +127,10 @@ li :focus-visible {outline-offset:-3px}
 
 .edit-hint {margin:.65rem 1.2rem 0;color:var(--muted);font-size:.875rem}
 #editor-hint:not([hidden]) {margin:.4rem 0}
+
+#db-create,#db-info {margin:0 0 1rem}
+#db-info,#db-options {background:var(--panel);padding:.75rem 1.1rem;border:1px solid var(--line);border-radius:.6rem}
+#db-info summary {color:var(--accent);cursor:pointer;font-weight:650}
+#db-create p:not(:empty),#db-info p {margin:.5rem 0;font-size:.9rem}
+#db-name {width:min(100%,28rem)}
+#db-create button:disabled {opacity:.65;cursor:default}
