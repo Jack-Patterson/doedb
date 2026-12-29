@@ -27,6 +27,11 @@ lifecycle() ->
     Pass = "fixture-only",
     Base = "http://127.0.0.1:" ++ integer_to_list(mochiweb_socket_server:get(chttpd, port)),
     Url = Base ++ "/" ++ binary_to_list(Name),
+    Cap = Base ++ "/_doedb_capabilities/" ++ binary_to_list(Name),
+    CapDoc = Cap ++ "?doc_id=seed",
+    Read = [<<"list_documents">>, <<"read_document">>, <<"read_attachment">>],
+    Write = Read ++ [<<"submit_document">>],
+    Hidden = #{<<"error">> => <<"not_found">>},
     UsersUrl = Base ++ "/" ++ binary_to_list(Users),
     SourceUrl = Base ++ "/" ++ binary_to_list(Source),
     OldAuthDb = config:get("chttpd_auth", "authentication_db"),
@@ -59,6 +64,8 @@ lifecycle() ->
         ],
         req(200, put, Url ++ "/_security", A, #{members => #{}}),
         req(201, put, Url ++ "/public", R, #{v => 1}),
+        ?assertEqual(Hidden, req(404, get, CapDoc, [], undefined)),
+        capabilities(Write, CapDoc, R),
         req(200, get, Url ++ "/public", [], undefined),
         req(200, put, Url ++ "/_security", A, #{members => #{names => [list_to_binary(Writer)]}}),
         #{<<"rev">> := Rev} = req(201, put, Url ++ "/seed", W, #{
@@ -83,11 +90,26 @@ lifecycle() ->
         Key = binary_to_list(Name),
         Policy = #{shard_uuid => Uuid, names => [], roles => [<<"analyst">>]},
         req(403, get, Url ++ "/seed", R, undefined),
+        ?assertEqual(Hidden, req(404, get, CapDoc, R, undefined)),
+        ?assertEqual(Hidden, req(404, get, Cap ++ "-missing", R, undefined)),
         put_policy(Key, Policy),
+        capabilities(Read, CapDoc, R),
+        capabilities(Read, Cap ++ "?doc_id=absent", R),
+        capabilities([<<"list_documents">>], Cap, R),
+        capabilities(Write, CapDoc, W),
+        capabilities(Write, CapDoc, A),
+        hidden_capability(CapDoc, [{"Prefer", "return=minimal"} | R]),
+        hidden_capability(CapDoc, [{"Prefer", "RETURN=MINIMAL"} | W]),
+        capabilities(Read, CapDoc, [{"Prefer", "return=minimal, wait=5"} | R]),
+        capabilities([<<"list_documents">>], Cap ++ "?doc_id=_security", R),
+        ?assertEqual(Hidden, req(404, post, Cap, R, #{})),
         read_variants(Url, R, W),
         all_docs_pages(Url, R, W),
         custom_users_suffix(Base, A, R, Writer, Policy),
         guarded_routes(Name, Url, R, W),
+        hidden_capability(Base ++ "/_doedb_capabilities/_all_dbs", W),
+        hidden_capability(Base ++ "/_doedb_capabilities/Example", W),
+        capability_extensions(CapDoc, R, W),
         excluded_databases(Base, Users, A, R, Writer, Policy),
         Seed = req(200, get, Url ++ "/seed", R, undefined),
         ?assertMatch(#{<<"_rev">> := Rev, <<"v">> := 1}, Seed),
@@ -173,6 +195,7 @@ lifecycle() ->
         req(200, get, Url ++ "/seed", R, undefined),
         config:delete("doedb_additional_readers", Key, false),
         req(403, get, Url ++ "/seed", R, undefined),
+        ?assertEqual(Hidden, req(404, get, CapDoc, R, undefined)),
         req(201, put, Url ++ "/off", W, #{v => 2}),
         req(201, post, Url ++ "/_bulk_docs", W, #{docs => [#{'_id' => <<"offbulk">>}]}),
         req(201, put, Url ++ "/_local/checkpoint", W, #{sequence => 1}),
@@ -183,6 +206,7 @@ lifecycle() ->
         Private = #{members => #{names => [list_to_binary(Writer)]}},
         req(200, put, Url ++ "/_security", A, Private),
         req(201, put, Url ++ "/seed", W, #{v => 99}),
+        ?assertEqual(Hidden, req(404, get, CapDoc, R, undefined)),
         req(403, get, Url ++ "/seed", R, undefined),
         req(200, delete, Url, A, undefined),
         req(201, put, Url ++ "?q=2&n=1", A, #{}),
@@ -344,6 +368,9 @@ custom_users_suffix(Base, A, R, Writer, Policy) ->
         config:delete("doedb_additional_readers", Key, false),
         config:set("couchdb", "users_db_suffix", UsersSuffix, false),
         put_policy(Key, Grant),
+        hidden_capability(
+            Base ++ "/_doedb_capabilities/" ++ binary_to_list(cow_qs:urlencode(Name)), A
+        ),
         req(403, get, Url ++ "/sample", R, undefined)
     after
         config:delete("doedb_additional_readers", Key, false),
@@ -355,12 +382,15 @@ custom_users_suffix(Base, A, R, Writer, Policy) ->
     end.
 
 guarded_routes(Name, Url, R, W) ->
+    [Origin, _] = string:split(Url, "/", trailing),
+    CapUrl = Origin ++ "/_doedb_capabilities/" ++ binary_to_list(Name),
     meck:new(chttpd_handlers, [passthrough]),
     try
         meck:expect(chttpd_handlers, db_handler, fun
             (<<"custom">>, _) -> fun(Req, _) -> chttpd:send_json(Req, 200, true) end;
             (Key, Default) -> meck:passthrough([Key, Default])
         end),
+        capabilities([<<"list_documents">>], CapUrl ++ "?doc_id=custom", R),
         true = req(200, get, Url ++ "/custom", W, undefined),
         req(403, get, Url ++ "/custom", R, undefined),
         meck:expect(chttpd_handlers, url_handler, fun
@@ -369,6 +399,7 @@ guarded_routes(Name, Url, R, W) ->
             (_, _) ->
                 fun(Req) -> chttpd:send_json(Req, 200, true) end
         end),
+        hidden_capability(CapUrl, W),
         true = req(200, get, Url ++ "/seed", W, undefined),
         req(403, get, Url ++ "/seed", R, undefined)
     after
@@ -377,6 +408,7 @@ guarded_routes(Name, Url, R, W) ->
     meck:new(mem3, [passthrough]),
     try
         meck:expect(mem3, nodes, fun() -> [node(), 'other@invalid'] end),
+        hidden_capability(CapUrl, R),
         req(403, get, Url ++ "/seed", R, undefined)
     after
         meck:unload(mem3)
@@ -403,6 +435,9 @@ excluded_databases(Base, Users, A, R, Writer, Policy) ->
                 Uuid = couch_util:with_db(mem3:name(S), fun couch_db:get_uuid/1),
                 put_policy(binary_to_list(Db), Policy#{shard_uuid => Uuid}),
                 try
+                    hidden_capability(
+                        Base ++ "/_doedb_capabilities/" ++ binary_to_list(cow_qs:urlencode(Db)), A
+                    ),
                     req(403, get, Url ++ "/org.couchdb.user:" ++ Writer, R, undefined)
                 after
                     config:delete("doedb_additional_readers", binary_to_list(Db), false)
@@ -413,6 +448,62 @@ excluded_databases(Base, Users, A, R, Writer, Policy) ->
     after
         fabric:delete_db(Sys, [?ADMIN_CTX])
     end.
+
+hidden_capability(Url, Headers) ->
+    ?assertEqual(#{<<"error">> => <<"not_found">>}, req(404, get, Url, Headers, undefined)).
+
+capability_extensions(Url, R, W) ->
+    lists:foreach(
+        fun({Key, Value, Headers}) ->
+            Previous = config:get("chttpd", Key),
+            try
+                config:set("chttpd", Key, Value, false),
+                hidden_capability(Url, Headers)
+            after
+                case Previous of
+                    undefined -> config:delete("chttpd", Key, false);
+                    _ -> config:set("chttpd", Key, Previous, false)
+                end
+            end
+        end,
+        [
+            {"prefer_minimal", "Cache-Control, Content-Type", [{"Prefer", "return=minimal"} | R]},
+            {"prefer_minimal", "Content-Type", [{"Prefer", "return=minimal"} | R]},
+            {"authentication_handlers", "{couch_httpd_auth, cookie_authentication_handler}", R}
+        ]
+    ),
+    %% Simulate EPI registrations without executing any custom handler.
+    meck:new(couch_epi, [passthrough]),
+    try
+        lists:foreach(
+            fun({Service, Hook, Arity}) ->
+                Handle = couch_epi:get_handle(Service),
+                meck:expect(couch_epi, is_configured, fun(H, F, A) ->
+                    {H, F, A} =:= {Handle, Hook, Arity} orelse meck:passthrough([H, F, A])
+                end),
+                hidden_capability(Url, R),
+                hidden_capability(Url, W)
+            end,
+            [
+                {chttpd_auth, authenticate, 1},
+                {chttpd_auth, authorize, 1},
+                {chttpd, before_request, 1},
+                {chttpd, before_response, 4},
+                {couch_db, validate_dbname, 2},
+                {couch_db, check_is_admin, 1}
+            ]
+        )
+    after
+        meck:unload(couch_epi)
+    end.
+
+capabilities(Expected, Url, Auth) ->
+    {ok, 200, Headers, Body} = test_request:get(Url, Auth),
+    ?assertEqual(<<"private, no-store">>, proplists:get_value(<<"cache-control">>, Headers)),
+    ?assertEqual(
+        #{<<"version">> => 1, <<"operations">> => Expected},
+        jiffy:decode(Body, [return_maps])
+    ).
 
 auth(User, Pass) ->
     [

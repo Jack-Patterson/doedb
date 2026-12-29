@@ -15,6 +15,7 @@
 -compile(tuple_calls).
 
 -export([
+    prefers_minimal/1,
     maybe_return_minimal/2
 ]).
 
@@ -25,11 +26,14 @@
     "Content-Type, ETag, Server, Transfer-Encoding, Vary"
 ).
 
-maybe_return_minimal(#httpd{mochi_req = MochiReq}, Headers) ->
-    case get_prefer_header(MochiReq) of
-        "return=minimal" ->
+prefers_minimal(#httpd{mochi_req = MochiReq}) ->
+    get_prefer_header(MochiReq) =:= "return=minimal".
+
+maybe_return_minimal(Req, Headers) ->
+    case prefers_minimal(Req) of
+        true ->
             filter_headers(Headers, get_header_list());
-        _ ->
+        false ->
             Headers
     end.
 
