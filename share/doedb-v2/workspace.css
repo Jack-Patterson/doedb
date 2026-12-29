@@ -82,3 +82,28 @@ li :focus-visible {outline-offset:-3px}
 #plan-results ul {list-style:disc;padding-left:1.5rem;max-height:none}
 #explain #plan-status:empty {margin:0}
 #plan[aria-disabled="true"] {opacity:.7;cursor:wait}
+
+.document-action {margin:.65rem 1.2rem}
+#document-editor {width:min(40rem,calc(100% - 1.5rem));max-height:90vh;overflow:auto;overflow-wrap:anywhere;border:1px solid var(--line);border-radius:.6rem;background:var(--panel);color:var(--ink);padding:1.2rem}
+#document-editor::backdrop {background:rgba(0,0,0,.45)}
+#editor-fields {padding:0;margin:0;border:0;min-width:0}
+#editor-context,#editor-fields p {font-size:.87rem;color:var(--muted)}
+#document-id,#draft {width:100%;margin:.3rem 0 .7rem}
+#draft {padding:.65rem;background:var(--code);color:var(--ink);border:1px solid var(--muted);border-radius:.35rem;resize:vertical;font:1rem/1.4 ui-monospace,monospace}
+.editor-actions {display:flex;flex-wrap:wrap;gap:.5rem}
+#close-editor {margin-top:.75rem}
+
+#editor-context,#editor-message:not(:empty),#delete-question {margin:.45rem 0 .7rem}
+#create-id {margin-bottom:.75rem}
+#id-help {margin:.35rem 0}
+#generate-id,#close-editor,#delete-document,#cancel-delete {background:var(--code);color:var(--ink);border:1px solid var(--line)}
+#metadata-note {margin-bottom:.7rem}
+#confirm-delete {background:#872e32;color:#fff}
+#document-editor button:disabled {opacity:.6;cursor:default}
+
+@media(max-width:32rem) {
+  #document-editor {padding:.9rem}
+  #draft {height:clamp(7rem,23vh,12rem)}
+}
+
+#delete-result {padding:.65rem 1.2rem;background:var(--tint)}

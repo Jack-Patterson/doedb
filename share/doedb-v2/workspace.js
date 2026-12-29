@@ -219,7 +219,10 @@ async function load() {
         const page = await read(path + query);
         list(page.rows.map(row => row.id));
         detail.hidden = false;
-        if (signedIn) enableExplain();
+        if (signedIn) {
+          enableExplain();
+          if (!db.startsWith("_")) enableDocumentAction("new-document");
+        }
       }
     } catch (error) {
       showError(error, statusLine, results);
@@ -232,13 +235,26 @@ async function load() {
     detailStatus.setAttribute("role", "status");
     document.querySelector("#detail-title").textContent = doc;
     detailStatus.textContent = "Loading document…";
+    const deletedRevision = history.state?.deletedRevision;
+    const receipt = document.querySelector("#delete-result");
+    if (typeof deletedRevision === "string") {
+      history.replaceState(null, "");
+      receipt.hidden = false;
+      receipt.textContent = "Deleted revision " + deletedRevision + ".";
+    }
     try {
       const selection = new URLSearchParams({key: JSON.stringify(doc), include_docs: "true"});
       const response = await request(path + selection);
       const rows = firstMember(parseDocumentPage(await response.text()), "rows");
       const record = rows[0] && firstMember(rows[0], "doc");
+      if (!record && !receipt.hidden) {
+        detailStatus.textContent = "No current document was returned.";
+        return;
+      }
       if (!record) throw Object.assign(new Error(), {status: 404});
       inspectDocument(record);
+      if (!receipt.hidden) receipt.append(" The current live revision is shown in the inspector.");
+      if (signedIn && !db.startsWith("_") && editableId(doc)) enableDocumentAction("edit-document", record);
     } catch (error) {
       showError(error, detailStatus, detailResults);
     }
