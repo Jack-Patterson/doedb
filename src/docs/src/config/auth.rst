@@ -683,7 +683,8 @@ route does not consume a document ID. The built-in handler sends a successful JS
 ``Cache-Control: private, no-store``. For example, a standalone reader with
 access to the standard routes can receive::
 
-    {"version":1,"operations":["list_documents","read_document","read_attachment"]}
+    {"version":1,"operations":["list_documents","read_document","read_attachment"],
+     "document_submission":"not_admitted"}
 
 ``list_documents`` describes the global ``_all_docs`` operation. The other
 two entries describe ordinary document and attachment GETs for the supplied
@@ -694,6 +695,15 @@ document ID only the index operation is considered. Checking an ID never
 looks up the document. A reported operation describes database-level
 admission at request time. Existence, attachment names, conflicts,
 validation functions and the caller's next authorization check still apply.
+
+For a supplied ordinary document ID on the standard route, the optional v1
+field ``document_submission`` describes database-level admission for PUT to
+that ID. Its value is ``"admitted"`` for ordinary CouchDB admission and
+``"not_admitted"`` when only the UUID-bound additional-reader grant applies.
+An absent field means **unknown**, including on older servers, with a missing
+or invalid ID, or on a custom document route. A missing ``submit_document``
+entry alone cannot establish denial. Clients should treat unrecognized field
+values as unknown. The hint covers neither deletion nor database-wide rights.
 
 The endpoint omits operations handled by custom database routes. Anonymous
 callers, missing or inaccessible databases, system databases and unsupported

@@ -32,10 +32,8 @@ handle_req(
             true -> ok;
             false -> throw(unavailable)
         end,
-        case admitted_ops(Name, Ctx, Doc) of
-            [] -> unavailable(Req);
-            Ops -> reply(Req, 200, {[{version, 1}, {operations, Ops}]})
-        end
+        Fields = capability_fields(Name, Ctx, Doc),
+        reply(Req, 200, {[{version, 1} | Fields]})
     catch
         throw:unavailable -> unavailable(Req);
         throw:{forbidden, _} -> unavailable(Req);
@@ -66,13 +64,13 @@ supported(<<First, _/binary>> = Name) when First >= $a, First =< $z ->
 supported(_) ->
     false.
 
-admitted_ops(Name, Ctx, Doc) ->
+capability_fields(Name, Ctx, Doc) ->
     try fabric_util:get_db(Name, [{user_ctx, Ctx}]) of
         {ok, Db} ->
             try
                 case couch_db:is_system_db(Db) of
                     true -> throw(unavailable);
-                    false -> operations(Db, Doc, [<<"submit_document">>])
+                    false -> operation_fields(Db, Doc, admitted)
                 end
             after
                 couch_db:close(Db)
@@ -83,32 +81,41 @@ admitted_ops(Name, Ctx, Doc) ->
                 Name,
                 Ctx,
                 unavailable,
-                fun(Db) -> operations(Db, Doc, []) end
+                fun(Db) -> operation_fields(Db, Doc, not_admitted) end
             )
     end.
 
-operations(Db, Doc, Write) ->
+operation_fields(Db, Doc, Submission) ->
     Index =
         case chttpd_handlers:db_handler(<<"_all_docs">>, default) of
             default -> [<<"list_documents">>];
             _ -> []
         end,
-    case Doc of
-        [First | _] when First =/= $_ ->
-            Id = list_to_binary(Doc),
-            try couch_db:validate_docid(Db, Id) of
-                ok ->
-                    case chttpd_handlers:db_handler(Id, default) of
-                        default -> Index ++ [<<"read_document">>, <<"read_attachment">> | Write];
-                        _ -> Index
-                    end
-            catch
-                throw:{illegal_docid, _} -> Index;
-                throw:{illegal_partition, _} -> Index
-            end;
-        _ ->
-            Index
+    case standard_document(Db, Doc) of
+        true ->
+            Read = Index ++ [<<"read_document">>, <<"read_attachment">>],
+            Ops =
+                case Submission of
+                    admitted -> Read ++ [<<"submit_document">>];
+                    not_admitted -> Read
+                end,
+            [{operations, Ops}, {document_submission, Submission}];
+        false when Index =:= [] ->
+            throw(unavailable);
+        false ->
+            [{operations, Index}]
     end.
+
+standard_document(Db, [First | _] = Doc) when First =/= $_ ->
+    Id = list_to_binary(Doc),
+    try couch_db:validate_docid(Db, Id) of
+        ok -> chttpd_handlers:db_handler(Id, default) =:= default
+    catch
+        throw:{illegal_docid, _} -> false;
+        throw:{illegal_partition, _} -> false
+    end;
+standard_document(_, _) ->
+    false.
 
 unavailable(Req) ->
     reply(Req, 404, {[{error, <<"not_found">>}]}).
