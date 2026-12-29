@@ -267,19 +267,21 @@ defmodule CookieAuthTest do
     logout(session)
 
     # test redirect on success
-    resp =
-      Couch.post(
-        "/_session",
-        query: [next: "/_up"],
-        body: %{
-          :username => "Jason Davies",
-          :password => @password
-        }
-      )
+    for next <- ["/_up", "/_utils/v2/?db=sample"] do
+      resp =
+        Couch.post(
+          "/_session",
+          query: [next: next],
+          body: %{
+            :username => "Jason Davies",
+            :password => @password
+          }
+        )
 
-    assert resp.status_code == 302
-    assert resp.body["ok"]
-    assert String.ends_with?(resp.headers["location"], "/_up")
+      assert resp.status_code == 302
+      assert resp.body["ok"]
+      assert String.ends_with?(resp.headers["location"], next)
+    end
 
     # test redirect on fail
     resp =
