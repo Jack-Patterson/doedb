@@ -47,6 +47,7 @@
 -export([set_auth_handlers/0]).
 -export([maybe_decompress/2]).
 -export([peer/1]).
+-export([validate_uri/1]).
 
 -define(HANDLER_NAME_IN_MODULE_POS, 6).
 -define(MAX_DRAIN_BYTES, 1048576).
@@ -667,7 +668,7 @@ absolute_uri(#httpd{mochi_req = MochiReq} = Req, [$/ | _] = Path) ->
                         end
                 end
         end,
-    Scheme ++ "://" ++ Host ++ Path;
+    Scheme ++ "://" ++ Host ++ validate_uri(Path);
 absolute_uri(_Req, _Path) ->
     throw({bad_request, "path must begin with a /."}).
 
@@ -1447,6 +1448,14 @@ peer_from_socket(MochiReq) ->
             node(Pid);
         _ ->
             MochiReq:get(peer)
+    end.
+
+validate_uri(URI) ->
+    case uri_string:parse(URI) of
+        {error, _Type, _Reason} ->
+            throw({bad_request, "invalid URI"});
+        #{} = URIMap ->
+            uri_string:recompose(URIMap)
     end.
 
 %%%%%%%% module tests below %%%%%%%%
