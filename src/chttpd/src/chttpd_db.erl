@@ -1119,13 +1119,27 @@ all_docs_view(Req, Db, Keys, OP) ->
                         <<"Cluster update sequences are unavailable for standalone reader queries.">>}
                 );
             false when is_list(Args2#mrargs.keys) ->
-                couch_mrview:query_all_docs(Db, Args2, fun keyed_reader_cb/2, VAcc);
+                reader_key_page(Db, Args2, VAcc);
             false when Args2#mrargs.skip > 0 ->
                 reader_scan_page(Db, Args2, VAcc);
             false ->
                 couch_mrview:query_all_docs(Db, Args2, fun view_cb/2, VAcc)
         end,
     {ok, Resp#vacc.resp}.
+
+%% Validate the original query (including configured limits) before paging.
+%% The local fold opens every supplied key, even after its row limit is met.
+reader_key_page(Db, Args, VAcc) ->
+    Valid = couch_mrview_util:validate_all_docs_args(Db, Args),
+    #mrargs{keys = Keys, direction = Dir, skip = Skip, limit = Limit} = Valid,
+    Page =
+        case {Limit, Dir} of
+            {0, _} -> [];
+            {_, fwd} -> lists:sublist(Keys, Skip + 1, Limit);
+            {_, rev} -> lists:sublist(lists:reverse(Keys), Skip + 1, Limit)
+        end,
+    Worker = Valid#mrargs{keys = Page, direction = fwd, skip = 0},
+    couch_mrview:query_all_docs(Db, Worker, fun keyed_reader_cb/2, VAcc).
 
 %% Fabric measures the start of the range before applying skip, even
 %% when a bounded range ends before the requested page starts.

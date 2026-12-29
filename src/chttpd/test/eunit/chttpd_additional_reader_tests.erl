@@ -271,6 +271,7 @@ all_docs_pages(Url, R, W) ->
             {Keys, "?limit=0"}
         ]
     ),
+    bounded_key_lookups(All, R),
     Enc = binary_to_list(cow_qs:urlencode(jiffy:encode(Keys))),
     ?assertEqual(
         req(200, get, All ++ "?keys=" ++ Enc, W, undefined),
@@ -289,6 +290,41 @@ all_docs_pages(Url, R, W) ->
             "?startkey=%22zzz%22&limit=0"
         ]
     ).
+
+bounded_key_lookups(All, R) ->
+    Keys = [<<"page-a">>, <<"page-b">>, <<"page-c">>, <<"page-d">>],
+    Enc = binary_to_list(cow_qs:urlencode(jiffy:encode(Keys))),
+    Section = "query_server_config",
+    Previous = config:get(Section, "query_limit"),
+    meck:new(couch_db, [passthrough]),
+    try
+        config:set(Section, "query_limit", "2", false),
+        lists:foreach(
+            fun({Query, Counts}) ->
+                meck:reset(couch_db),
+                req(200, post, All ++ Query, R, #{keys => Keys}),
+                Actual = [meck:num_calls(couch_db, get_doc_info, ['_', K]) || K <- Keys],
+                ?assertEqual({Query, Counts}, {Query, Actual})
+            end,
+            [
+                {"?skip=1&limit=2", [0, 1, 1, 0]},
+                {"?descending=true&limit=1", [0, 0, 0, 1]},
+                {"?limit=0", [0, 0, 0, 0]},
+                {"?skip=5", [0, 0, 0, 0]}
+            ]
+        ),
+        meck:reset(couch_db),
+        #{<<"rows">> := Rows} = req(200, get, All ++ "?skip=1&keys=" ++ Enc, R, undefined),
+        ?assertEqual([<<"page-b">>, <<"page-c">>], [maps:get(<<"key">>, Row) || Row <- Rows]),
+        ?assertEqual([0, 1, 1, 0], [meck:num_calls(couch_db, get_doc_info, ['_', K]) || K <- Keys]),
+        req(400, get, All ++ "?keys=%5B%5D&limit=3", R, undefined)
+    after
+        case Previous of
+            undefined -> config:delete(Section, "query_limit", false);
+            _ -> config:set(Section, "query_limit", Previous, false)
+        end,
+        meck:unload(couch_db)
+    end.
 
 custom_users_suffix(Base, A, R, Writer, Policy) ->
     UsersSuffix = "reader-fixture-users",
