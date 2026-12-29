@@ -11,6 +11,7 @@
 <script defer src="indexes.js"></script>
 <script defer src="views.js"></script>
 <script defer src="find.js"></script>
+<script defer src="revisions.js"></script>
 <script defer src="attachments.js"></script>
 <script defer src="documents.js"></script>
 <script defer src="workspace.js"></script>
@@ -127,6 +128,27 @@
 </div>
 <p id="delete-result" aria-live="polite" hidden></p>
 <div id="detail-results"></div>
+<details id="revisions" hidden>
+<summary>Revisions and conflicts</summary>
+<p id="rev-status" aria-live="polite"></p>
+<button type="button" id="rev-refresh">Refresh revision list</button>
+<div id="rev-choices" hidden>
+<p id="rev-inventory"></p>
+<div class="revision-pair">
+<label>Left revision<select id="rev-left"></select></label>
+<label>Right revision<select id="rev-right"></select></label>
+</div>
+<button type="button" id="rev-compare">Compare revisions</button>
+</div>
+<div id="rev-result" hidden>
+<label>Compare field<select id="rev-field"></select></label>
+<div class="revision-pair">
+<section><h3 id="rev-left-title"></h3><pre id="rev-left-json" tabindex="0" role="region" aria-labelledby="rev-left-title"></pre></section>
+<section><h3 id="rev-right-title"></h3><pre id="rev-right-json" tabindex="0" role="region" aria-labelledby="rev-right-title"></pre></section>
+</div>
+</div>
+<a id="rev-classic">Open classic revision browser</a>
+</details>
 <details id="attachments" hidden>
 <summary>Attachments</summary>
 <p id="attachment-status" aria-live="polite"></p>
