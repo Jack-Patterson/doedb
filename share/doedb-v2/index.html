@@ -6,6 +6,7 @@
 <title>Databases · DoeDB</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="workspace.css">
+<script defer src="documents.js"></script>
 <script defer src="workspace.js"></script>
 </head>
 <body>
@@ -39,6 +40,7 @@
 <div class="pane-header"><h2 id="section"></h2><p id="status" role="status">Loading…</p></div>
 <button id="jump" hidden>Jump to inspector</button>
 <div id="results"></div>
+<button class="document-action" id="new-document" hidden>New document</button>
 </section>
 <section id="detail" aria-labelledby="detail-title" hidden>
 <div class="pane-header"><h2 id="detail-title" tabindex="-1">JSON inspector</h2><p id="detail-status">Select a document to inspect its JSON.</p></div>
@@ -46,7 +48,34 @@
 <label for="field">Inspect a top-level field</label>
 <select id="field" aria-controls="document-json"><option>Entire document</option></select>
 </div>
-<div id="detail-results"></div></section>
+<p id="delete-result" aria-live="polite" hidden></p>
+<div id="detail-results"></div>
+<button class="document-action" id="edit-document" hidden>Edit document</button></section>
 </div>
+<dialog id="document-editor" aria-labelledby="editor-heading">
+<h2 id="editor-heading"></h2>
+<p id="editor-context"></p>
+<fieldset id="editor-fields">
+<div id="create-id">
+<label for="document-id">Document ID (optional)</label>
+<input id="document-id" autocomplete="off" spellcheck="false" aria-describedby="id-help">
+<button type="button" id="generate-id">Generate ID</button>
+<p id="id-help">Leave blank for an automatic ID. In a partitioned database, enter a full ID or type a prefix such as north: and choose Generate ID.</p>
+</div>
+<label for="draft">Document fields (JSON object)</label>
+<textarea id="draft" rows="12" spellcheck="false" autocomplete="off"></textarea>
+<p id="metadata-note"></p>
+<div class="editor-actions">
+<button id="save-document">Save document</button><button id="delete-document" hidden>Delete revision…</button>
+</div>
+</fieldset>
+<p id="editor-message" role="status"></p>
+<div id="conflict-actions" hidden><a id="latest-document" target="_blank" rel="noopener">Open latest revision in a new tab</a></div>
+<div id="delete-confirmation" hidden>
+<p id="delete-question"></p>
+<button id="cancel-delete">Keep revision</button> <button id="confirm-delete">Confirm revision deletion</button>
+</div>
+<button id="close-editor">Close editor</button>
+</dialog>
 <noscript>Enable JavaScript to browse databases.</noscript>
 </main></body></html>

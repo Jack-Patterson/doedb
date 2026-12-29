@@ -6,7 +6,7 @@ The existing /_utils/ entry serves Fauxton. DoeDB pins v1.3.6 in rebar.config.sc
 | --- | --- | --- |
 | Session login, logout, admin creation and password changes | auth | In-place cookie sign-in preserves the database, page, document and field URL. Classic sign-in is also available. |
 | Database directory, paging, jump by name, metadata, create, delete and partitioned databases | databases | Server directory, key-based paging and direct open |
-| Document lists, global and partition navigation, JSON editor, create, copy, delete, attachment handling and revision browser | documents | Global list, paging, read-only JSON, top-level field inspection and revision |
+| Document lists, global and partition navigation, JSON editor, create, copy, delete, attachment handling and revision browser | documents | Global list, paging, exact JSON/field inspection, create, revision-checked edit and confirmed delete for ordinary documents |
 | Changes feed and design document metadata | documents/routes-documents.js | Classic |
 | Create, edit and query map/reduce views | documents/routes-index-editor.js | Classic |
 | Mango selectors, index creation and find | documents/routes-mango.js | Read-only Explain query for signed-in members of an accessible database |
@@ -71,3 +71,32 @@ For the scan fixture, create `scope-fixture?partitioned=true`, grant the ordinar
 reader membership, and POST `{"index":{"fields":["reading"]},"name":"by-reading"}`
 to its `_index` endpoint. No documents are required. The browser requests a
 descending plan for the north partition and checks the reported bounds.
+
+## Document writes
+
+On a signed-in database page, choose **New document** or open a document and
+choose **Edit document**. Leave the ID blank for an automatic ID. To generate
+an ID inside a partition, enter its prefix ending in a colon and choose
+**Generate ID**. The JSON editor accepts a user-field object. It sends numbers
+as typed, retains attachment stubs, and submits the revision shown in the
+editor for updates and deletes. Deletion marks the displayed revision branch as deleted. Other live revisions and their attachments can remain. The inspector reloads to show the current winner, if any. A write with an unknown outcome locks the draft and offers a fresh server read.
+After a stale revision, the editor keeps the draft available to copy and opens
+the current document in a separate tab for comparison. The server decides
+whether to accept each request. Use classic for attachment management, system
+and design documents, or additional reserved metadata.
+
+Run the write test on a disposable single-node instance with the same ordinary
+account as above and a server administrator supplied through the environment.
+The test creates disposable ordinary, replication source and partitioned databases
+and removes them on exit. Two one-shot replications of a single synthetic document
+produce independent live revisions. If the server runs in a container, set
+`DOE_REPLICATION_URL` to its own reachable origin (for example,
+`http://127.0.0.1:5984` inside the container). The test also revokes membership
+with an open editor and checks server denial for both save and delete.
+
+```sh
+DOE_ADMIN_USER=admin DOE_ADMIN_PASSWORD="$admin_password" \
+DOE_TEST_URL=http://127.0.0.1:15984 DOE_SCREENSHOTS=/tmp/doedb-screens \
+DOE_TEST_USER=reader DOE_TEST_PASSWORD="$fixture_password" CHROMIUM=/usr/bin/chromium \
+python test/doedb-v2/crud.py
+```

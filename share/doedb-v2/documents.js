@@ -1,0 +1,204 @@
+"use strict";
+
+function editableId(id) {
+  return routableDatabase(id) && !id.startsWith("_");
+}
+
+function enableDocumentAction(buttonId, record) {
+  const button = document.getElementById(buttonId);
+  button.hidden = false;
+  button.onclick = () => openDocumentEditor(record);
+}
+
+function openDocumentEditor(record) {
+  const get = id => document.getElementById(id);
+  const dialog = get("document-editor");
+  const draft = get("draft");
+  const idInput = get("document-id");
+  const controls = get("editor-fields");
+  const message = get("editor-message");
+  const confirmation = get("delete-confirmation");
+  const editing = record !== undefined;
+  const members = Object.entries(record ?? {});
+  const fields = Object.fromEntries(members.filter(([key]) => !originalKey(key).startsWith("_")));
+  const metadata = members.filter(([key]) => originalKey(key).startsWith("_"));
+  const hasUnknownMetadata = metadata.some(([key]) => !["_id", "_rev", "_attachments"].includes(originalKey(key)));
+  const attachments = editing && firstMember(record, "_attachments");
+  const revision = editing && firstMember(record, "_rev").slice(1);
+  const initial = editing ? formatDocument(fields) : "{}";
+  let busy = false;
+  let stale = false;
+  function generatedId() {
+    return Array.from(crypto.getRandomValues(new Uint8Array(16)),
+      byte => byte.toString(16).padStart(2, "0")).join("");
+  }
+  get("generate-id").onclick = () => {
+    if (idInput.value && !idInput.value.endsWith(":")) {
+      message.textContent = "Clear the ID or enter a partition prefix ending in a colon to generate an ID.";
+    } else {
+      idInput.value += generatedId();
+      message.textContent = "Generated a document ID.";
+    }
+    idInput.focus();
+  };
+
+  get("editor-heading").textContent = editing ? "Edit document" : "New document";
+  get("editor-context").textContent = editing ? doc + " · Revision " + revision : db;
+  get("create-id").hidden = editing;
+  idInput.value = "";
+  draft.value = initial;
+  const count = attachments ? Object.keys(attachments).length : 0;
+  get("metadata-note").textContent = "DoeDB manages fields beginning with an underscore." +
+    (count ? " Saving keeps " + count + (count === 1 ? " attachment." : " attachments.") : "");
+  confirmation.hidden = true;
+  get("conflict-actions").hidden = true;
+  get("delete-document").hidden = !editing;
+  controls.disabled = hasUnknownMetadata;
+  message.textContent = hasUnknownMetadata ? "This document has additional server metadata. Use the classic interface to edit it." : "";
+  get("latest-document").href = location.href;
+
+  function clearFeedback() {
+    if (!stale && !busy) message.textContent = "";
+  }
+  idInput.oninput = clearFeedback;
+  draft.oninput = clearFeedback;
+
+  function dirty() {
+    return draft.value !== initial || idInput.value !== "";
+  }
+  function warnBeforeLeaving(event) {
+    if (dirty() || busy) {
+      event.preventDefault();
+      event.returnValue = "";
+    }
+  }
+  function close() {
+    if (!busy && (!dirty() || window.confirm("Discard your unsaved changes?"))) dialog.close();
+  }
+  window.addEventListener("beforeunload", warnBeforeLeaving);
+  dialog.onclose = () => window.removeEventListener("beforeunload", warnBeforeLeaving);
+  dialog.oncancel = event => { event.preventDefault(); close(); };
+  get("close-editor").onclick = close;
+  get("delete-document").onclick = () => {
+    confirmation.hidden = false;
+    controls.disabled = true;
+    get("delete-question").textContent = "Delete revision " + revision + " of " + doc +
+      "? Other live revisions and their attachments can remain.";
+    get("cancel-delete").focus();
+  };
+  get("cancel-delete").onclick = () => {
+    if (busy) return;
+    confirmation.hidden = true;
+    controls.disabled = false;
+    get("delete-document").focus();
+  };
+
+  function requireReview(id, feedback) {
+    stale = true;
+    confirmation.hidden = true;
+    message.textContent = feedback;
+    draft.readOnly = true;
+    idInput.readOnly = true;
+    get("generate-id").disabled = true;
+    get("save-document").disabled = true;
+    get("delete-document").disabled = true;
+    get("latest-document").href = route({db, doc: id});
+    get("conflict-actions").hidden = false;
+    get("latest-document").focus();
+  }
+
+  async function submit(deleting) {
+    if (busy || stale || hasUnknownMetadata) return;
+    let id = editing ? doc : idInput.value;
+    if (!editing && !id) {
+      // Show and retain the generated ID even if the response is lost.
+      id = generatedId();
+      idInput.value = id;
+    }
+    if (!editableId(id)) {
+      message.textContent = "Choose a document ID without a reserved prefix, dot segment, or control character.";
+      idInput.focus();
+      return;
+    }
+    let body;
+    if (!deleting) {
+      try {
+        const object = JSON.parse(draft.value);
+        if (!object || Array.isArray(object) || typeof object !== "object") throw new Error();
+        if (Object.keys(object).some(key => key.startsWith("_"))) {
+          message.textContent = "Remove fields beginning with an underscore. DoeDB manages these fields.";
+          draft.focus();
+          return;
+        }
+        // Send user values as typed. JSON.parse above validates shape only.
+        body = draft.value;
+        if (attachments) {
+          const comma = Object.keys(object).length ? "," : "";
+          body = body.trimEnd().slice(0, -1) + comma + '"_attachments":' + formatDocument(attachments, 0) + "}";
+        }
+      } catch {
+        message.textContent = "Enter a valid JSON object.";
+        draft.focus();
+        return;
+      }
+    }
+    busy = true;
+    controls.disabled = true;
+    get("confirm-delete").disabled = true;
+    message.textContent = deleting ? "Deleting…" : "Saving…";
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 30000);
+    const unconfirmed = "The outcome is unknown. Your draft stays here. Check the document on the server before trying another change.";
+    try {
+      const path = "../../" + encodeURIComponent(db) + "/" + encodeURIComponent(id);
+      const url = new URL(path, location.href);
+      if (editing) url.searchParams.set("rev", revision);
+      const response = await fetch(url, {
+        method: deleting ? "DELETE" : "PUT", credentials: "same-origin", mode: "same-origin",
+        cache: "no-store", redirect: "error", signal: controller.signal, headers: {Accept: "application/json", "Content-Type": "application/json"}, body
+      });
+      if (editing && [404, 409].includes(response.status)) {
+        requireReview(id, "This revision is no longer current. Your draft stays here while you review the latest document.");
+      } else if (response.status === 409) {
+        message.textContent = "That document ID already exists. Choose a different ID.";
+      } else if ([401, 403].includes(response.status)) {
+        message.textContent = "The server denied this change. Your draft is still here.";
+      } else if ([200, 201].includes(response.status)) {
+        const result = await response.json();
+        if (result.ok !== true || result.id !== id || typeof result.rev !== "string") throw new Error();
+        dialog.close();
+        window.removeEventListener("beforeunload", warnBeforeLeaving);
+        if (deleting) {
+          // Reload the same inspector so its normal authorized read selects the current winner.
+          history.replaceState({deletedRevision: revision}, "", location.pathname + location.search);
+        }
+        if (editing) location.reload();
+        else location.assign(route({db, doc: id}));
+        return;
+      } else if ([400, 404, 405, 412, 413, 415, 422].includes(response.status)) {
+        const error = await response.json().catch(() => ({}));
+        const reason = typeof error?.reason === "string" ? " " + error.reason : "";
+        message.textContent = "The server rejected this change (HTTP " + response.status + ")." + reason;
+      } else {
+        // A timeout or intermediary error can arrive after the server commits.
+        requireReview(id, unconfirmed);
+      }
+    } catch {
+      requireReview(id, unconfirmed);
+    } finally {
+      clearTimeout(timeout);
+      busy = false;
+      controls.disabled = !confirmation.hidden;
+      get("confirm-delete").disabled = false;
+    }
+  }
+  idInput.readOnly = false;
+  get("generate-id").disabled = false;
+  draft.readOnly = false;
+  get("save-document").disabled = false;
+  get("delete-document").disabled = false;
+  get("save-document").onclick = () => submit(false);
+  get("confirm-delete").onclick = () => submit(true);
+  dialog.showModal();
+  (editing ? draft : idInput).focus();
+}
