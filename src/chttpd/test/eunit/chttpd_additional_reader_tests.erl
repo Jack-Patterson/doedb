@@ -65,7 +65,7 @@ lifecycle() ->
         req(200, put, Url ++ "/_security", A, #{members => #{}}),
         req(201, put, Url ++ "/public", R, #{v => 1}),
         ?assertEqual(Hidden, req(404, get, CapDoc, [], undefined)),
-        capabilities(Write, CapDoc, R),
+        capabilities(Write, <<"admitted">>, CapDoc, R),
         req(200, get, Url ++ "/public", [], undefined),
         req(200, put, Url ++ "/_security", A, #{members => #{names => [list_to_binary(Writer)]}}),
         #{<<"rev">> := Rev} = req(201, put, Url ++ "/seed", W, #{
@@ -93,14 +93,15 @@ lifecycle() ->
         ?assertEqual(Hidden, req(404, get, CapDoc, R, undefined)),
         ?assertEqual(Hidden, req(404, get, Cap ++ "-missing", R, undefined)),
         put_policy(Key, Policy),
-        capabilities(Read, CapDoc, R),
-        capabilities(Read, Cap ++ "?doc_id=absent", R),
+        capabilities(Read, <<"not_admitted">>, CapDoc, R),
+        capabilities(Read, <<"not_admitted">>, Cap ++ "?doc_id=absent", R),
         capabilities([<<"list_documents">>], Cap, R),
-        capabilities(Write, CapDoc, W),
-        capabilities(Write, CapDoc, A),
+        capabilities([<<"list_documents">>], Cap ++ "?doc_id=", W),
+        capabilities(Write, <<"admitted">>, CapDoc, W),
+        capabilities(Write, <<"admitted">>, CapDoc, A),
         hidden_capability(CapDoc, [{"Prefer", "return=minimal"} | R]),
         hidden_capability(CapDoc, [{"Prefer", "RETURN=MINIMAL"} | W]),
-        capabilities(Read, CapDoc, [{"Prefer", "return=minimal, wait=5"} | R]),
+        capabilities(Read, <<"not_admitted">>, CapDoc, [{"Prefer", "return=minimal, wait=5"} | R]),
         capabilities([<<"list_documents">>], Cap ++ "?doc_id=_security", R),
         ?assertEqual(Hidden, req(404, post, Cap, R, #{})),
         read_variants(Url, R, W),
@@ -171,6 +172,7 @@ lifecycle() ->
         [#{<<"id">> := Checkpoint}] = local_docs(SourceUrl, A) -- SourceLocal,
         [#{<<"id">> := Checkpoint}] = local_docs(Url, A) -- DestLocal,
         put_policy(Key, Policy#{names => [list_to_binary(N) || N <- [Reader, Writer]], roles => []}),
+        capabilities(Write, <<"admitted">>, CapDoc, W),
         [#{<<"ok">> := true}, #{<<"ok">> := true}] = req(201, post, Url ++ "/_bulk_docs", W, Bulk),
         #{<<"v">> := 2} = req(200, get, Url ++ "/seed", A, undefined),
         req(200, get, Url ++ "/seed", R, undefined),
@@ -391,8 +393,22 @@ guarded_routes(Name, Url, R, W) ->
             (Key, Default) -> meck:passthrough([Key, Default])
         end),
         capabilities([<<"list_documents">>], CapUrl ++ "?doc_id=custom", R),
+        capabilities([<<"list_documents">>], CapUrl ++ "?doc_id=custom", W),
         true = req(200, get, Url ++ "/custom", W, undefined),
         req(403, get, Url ++ "/custom", R, undefined),
+        meck:expect(chttpd_handlers, db_handler, fun
+            (Key, _) when Key =:= <<"custom">>; Key =:= <<"_all_docs">> ->
+                fun(Req, _) -> chttpd:send_json(Req, 200, true) end;
+            (Key, Default) ->
+                meck:passthrough([Key, Default])
+        end),
+        hidden_capability(CapUrl ++ "?doc_id=custom", R),
+        capabilities(
+            [<<"read_document">>, <<"read_attachment">>],
+            <<"not_admitted">>,
+            CapUrl ++ "?doc_id=seed",
+            R
+        ),
         meck:expect(chttpd_handlers, url_handler, fun
             (Key, Default) when Key =/= Name ->
                 meck:passthrough([Key, Default]);
@@ -497,13 +513,20 @@ capability_extensions(Url, R, W) ->
         meck:unload(couch_epi)
     end.
 
-capabilities(Expected, Url, Auth) ->
+capabilities(Ops, Url, Auth) ->
+    assert_report(#{<<"version">> => 1, <<"operations">> => Ops}, Url, Auth).
+
+capabilities(Ops, Submission, Url, Auth) ->
+    assert_report(
+        #{<<"version">> => 1, <<"operations">> => Ops, <<"document_submission">> => Submission},
+        Url,
+        Auth
+    ).
+
+assert_report(Expected, Url, Auth) ->
     {ok, 200, Headers, Body} = test_request:get(Url, Auth),
     ?assertEqual(<<"private, no-store">>, proplists:get_value(<<"cache-control">>, Headers)),
-    ?assertEqual(
-        #{<<"version">> => 1, <<"operations">> => Expected},
-        jiffy:decode(Body, [return_maps])
-    ).
+    ?assertEqual(Expected, jiffy:decode(Body, [return_maps])).
 
 auth(User, Pass) ->
     [
