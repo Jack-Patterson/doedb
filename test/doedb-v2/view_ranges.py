@@ -42,7 +42,9 @@ def check(page, url, start="", end="", descending=False, inclusive=True, mode="m
         page.locator("#run-view").press("Enter")
     response = received.value
     assert response.status == status and response.request.method == "GET"
-    params = {"limit": ["50"], "reduce": ["false" if mode == "map" else "true"]}
+    params = {"limit": ["1" if mode == "total" else "51"], "reduce": ["false" if mode == "map" else "true"]}
+    if mode != "total":
+        params["skip"] = ["0"]
     if start:
         params["startkey"] = [start]
     if end:
@@ -126,10 +128,16 @@ def exercise(page, admin):
             saved.dispose()
 
     url = open_view(page)
+    docs = [{"_id":"n:page-"+str(i), "k":9} for i in range(55)]
+    assert all(row["ok"] for row in admin.post(api+"/_bulk_docs", data={"docs":docs}).json())
+    page.locator("#view-start").fill("9")
+    page.locator("#view-end").fill("9")
+    page.locator("#run-view").click()
+    expect(page.locator("#next-view-page")).to_be_enabled()
     def drop_role(route):
         saved = route.fetch(max_redirects=0)
         try:
-            assert saved.ok and saved.json()["rows"]
+            assert saved.ok and len(saved.json()["rows"]) == 5
             user = admin.get(user_url).json()
             user["roles"] = []
             assert admin.put(user_url, data=user).ok
@@ -145,10 +153,10 @@ def exercise(page, admin):
         finally:
             saved.dispose()
     page.route(url + "?*", drop_role, times=1)
-    page.locator("#view-start").fill("1")
-    page.locator("#run-view").click()
+    page.locator("#next-view-page").press("Enter")
     expect(page.locator("#account-status")).to_contain_text("session roles changed")
     expect(page.locator("#view-results")).to_be_empty()
+    expect(page.locator("#view-pages")).to_be_hidden()
     assert not page.locator("#named-view option").count()
     assert page.request.get(url+"?limit=1").status == 403
     assert all(method == "GET" for method,_ in requests)
