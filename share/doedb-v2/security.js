@@ -1,8 +1,7 @@
 "use strict";
 
 // Summarize only unambiguous standard lists. The raw native object is always available.
-function securityLists(wire) {
-  const record = parseDocumentPage(wire);
+function securityLists(record) {
   function member(object, name, missing) {
     if (object === null || typeof object !== "object" || Array.isArray(object)) throw new Error();
     const keys = Object.keys(object).filter(key => originalKey(key) === name);
@@ -62,11 +61,11 @@ function enableSecurity() {
         cache: "no-store", signal: controller.signal, headers: {Accept: "application/json"}
       });
       if (response.status !== 200) throw new Error("HTTP " + response.status);
-      JSON.parse(text);
+      const record = parseDocumentPage(text);
       if (controller !== active || !panel.open || document.hidden) return;
       status.textContent = "Read only. This snapshot shows what the server returned. Permissions can change or the database can be replaced after the read.";
       try {
-        for (const [title, items] of securityLists(text)) {
+        for (const [title, items] of securityLists(record)) {
           const label = document.createElement("dt"), value = document.createElement("dd");
           label.textContent = title;
           value.textContent = items.length ? JSON.stringify(items) : "None listed";

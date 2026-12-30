@@ -58,6 +58,9 @@ async function read(path, raw = false) {
 // native parser still handles keys, escapes, arrays, objects and whitespace.
 const jsonTokens = /"(?:\\.|[^"\\])*"(\s*:)?|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/g;
 function parseDocumentPage(text) {
+  // Rewriting number tokens can make invalid syntax look valid. Check the
+  // original first and keep engine error messages (which can quote data) private.
+  try { JSON.parse(text); } catch { throw new SyntaxError("Invalid JSON response."); }
   // Unique non-index keys keep JSON.parse from collapsing duplicates or
   // moving integer-like names ahead of earlier members.
   let position = 0;
