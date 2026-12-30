@@ -20,6 +20,7 @@
 <script defer src="find.js"></script>
 <script defer src="revisions.js"></script>
 <script defer src="attachments.js"></script>
+<script defer src="copy-document.js"></script>
 <script defer src="documents.js"></script>
 <script defer src="explorer.js"></script>
 <script defer src="workspace.js"></script>
@@ -260,6 +261,25 @@
 </div>
 </div>
 <a id="rev-classic">Open classic revision browser</a>
+</details>
+<details id="copy-doc" hidden>
+<summary>Copy document</summary>
+<p>Copy this revision and its attachments to another ID in this database. A live destination causes a conflict. A previously deleted ID can be reused.</p>
+<p id="copy-source"></p>
+<p id="copy-status" role="status"></p>
+<div id="copy-entry" hidden>
+<label for="copy-id">Destination document ID</label>
+<input id="copy-id" type="text" autocomplete="off" spellcheck="false">
+<button type="button" id="copy-review">Review copy</button>
+</div>
+<div id="copy-decision" hidden>
+<p id="copy-question"></p>
+<button type="button" id="copy-cancel">Cancel</button>
+<button type="button" id="copy-confirm">Confirm copy</button>
+</div>
+<button type="button" id="copy-check" hidden>Read destination status</button>
+<button type="button" id="copy-ack" hidden>I reviewed the destination status</button>
+<a id="copy-result" hidden>Open destination document</a>
 </details>
 <details id="attachments" hidden>
 <summary>Attachments</summary>

@@ -145,8 +145,8 @@ li :focus-visible {outline-offset:-3px}
 #security-summary dd,#maint-facts dd {margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
 #security-raw summary {font-weight:500}
 
-#attachments {margin:.7rem 0;padding:.65rem;border:1px solid var(--line);border-radius:.4rem;overflow-wrap:anywhere}
-#attachments summary {color:var(--accent);font-weight:650;cursor:pointer}
+#attachments,#copy-doc {margin:.7rem 0;padding:.65rem;border:1px solid var(--line);border-radius:.4rem;overflow-wrap:anywhere}
+#attachments summary,#copy-doc summary {color:var(--accent);font-weight:650;cursor:pointer}
 #attachments fieldset {min-width:0;border:1px solid var(--line);margin:.5rem 0;padding:.5rem}
 #attachments label {display:block;margin:.5rem 0 .2rem}
 #attachments input,#attachments select {max-width:100%;box-sizing:border-box}
@@ -225,3 +225,8 @@ body.account-covered > main {position:absolute;pointer-events:none}
 .explorer-rows dt {font-weight:650}
 .explorer button {background:var(--tint);color:var(--accent);font:.86rem/1.4 system-ui,sans-serif}
 .explorer-pages {display:flex;gap:.4rem;flex-wrap:wrap}
+
+#copy-doc input {box-sizing:border-box;width:min(100%,25rem)}
+#copy-doc label {display:block;margin:.45rem 0}
+#copy-doc p {white-space:pre-wrap;margin:.55rem 0}
+#copy-doc button {margin:.2rem .25rem .2rem 0}
