@@ -6,7 +6,7 @@ The existing /_utils/ entry serves Fauxton. DoeDB pins v1.3.6 in rebar.config.sc
 | --- | --- | --- |
 | Session login, logout, admin creation and password changes | auth | In-place cookie sign-in, current identity/roles, authentication method and verified cookie sign-out with return to the same workspace URL. |
 | Database directory, paging, jump by name, metadata, create, delete and partitioned databases | databases | Server directory, key-based paging, known-name open, on-demand type and document count, and confirmed ordinary or partitioned database creation. Inspect storage and request database or named design view compaction. Use classic for deletion and view cleanup. |
-| Document lists, global and partition navigation, JSON editor, create, copy, delete, attachment handling and revision browser | documents | Global and named-partition lists, paging, exact JSON/field inspection, create, revision-checked edit and confirmed delete, and revision-scoped attachment inspection, download and changes on ordinary documents |
+| Document lists, global and partition navigation, JSON editor, create, copy, delete, attachment handling and revision browser | documents | Global and named-partition lists, paging, exact JSON/field inspection, bounded nested exploration, create, revision-checked edit and confirmed delete, and revision-scoped attachment inspection, download and changes on ordinary documents |
 | Changes feed and design document metadata | documents/routes-documents.js | On-demand database changes pages. Use classic for its change filters and design metadata. |
 | Create, edit and query map/reduce views | documents/routes-index-editor.js | Discover and run existing global or partition-local views. Review and submit a JavaScript map and optional built-in reduce from the database workspace. |
 | Mango selectors, index creation and find | documents/routes-mango.js | Run and explain Mango queries in accessible databases. Inspect native indexes and create a JSON index. Use classic for other index management. |
@@ -292,3 +292,11 @@ On the landing page a named server administrator can expand **Replication status
 This fork requires native server administration for the scheduler routes. Owning a replication or having database read access does not grant access to them. Scheduler document and job rows contain endpoints and diagnostics and the native list handlers do not implement a safe field projection. V2 therefore requests zero job rows and offers no row paging. Classic remains available for individual jobs. No replication documents, endpoints, histories or credentials are needed for this summary.
 
 Run `python test/doedb-v2/replication.py` against an isolated loopback release with the standard test administrator, ordinary member, disposable `_replicator` database and Chromium environment.
+
+## Nested JSON explorer
+
+Below the document JSON, open **Explore nested JSON** and choose **Open object** or **Open array**. The path shows your location. **Up one level** returns to the entry you opened. Selecting a top-level field, including a field URL, scopes the explorer to that selection and keeps its repeated occurrences. Exploration uses the already loaded record. It sends no requests, writes no data and leaves history and raw JSON controls alone.
+
+The explorer displays 16 entries at a time, up to the first 256 per container and 16 container levels. Repeated names within those entries have occurrence numbers. Long names and strings have labeled previews. The complete formatted JSON remains above the panel. Selections over 262,144 UTF-16 code units of formatted JSON use that existing view only. This bounds additional exploration work after the existing inspector has loaded and formatted the document. Closing clears the path. Hiding or leaving the workspace expires the explorer snapshot; reload to explore a fresh copy after return. Offline navigation cannot detect a membership or cookie change until the workspace next verifies access.
+
+Run `python test/doedb-v2/explorer.py` with the disposable standalone browser fixture.
