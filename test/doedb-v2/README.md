@@ -7,7 +7,7 @@ The existing /_utils/ entry serves Fauxton. DoeDB pins v1.3.6 in rebar.config.sc
 | Session login, logout, admin creation and password changes | auth | In-place cookie sign-in, current identity/roles, authentication method and verified cookie sign-out with return to the same workspace URL. |
 | Database directory, paging, jump by name, metadata, create, delete and partitioned databases | databases | Server directory, key-based paging, known-name open, on-demand type and document count, and confirmed ordinary or partitioned database creation. Inspect storage and request database or named design view compaction. Use classic for deletion and view cleanup. |
 | Document lists, global and partition navigation, JSON editor, create, copy, delete, attachment handling and revision browser | documents | Global and named-partition lists, paging, exact JSON/field inspection, create, revision-checked edit and confirmed delete, and revision-scoped attachment inspection, download and changes on ordinary documents |
-| Changes feed and design document metadata | documents/routes-documents.js | Classic |
+| Changes feed and design document metadata | documents/routes-documents.js | On-demand database changes pages. Use classic for its change filters and design metadata. |
 | Create, edit and query map/reduce views | documents/routes-index-editor.js | Discover and run existing global or partition-local views. Review and submit a JavaScript map and optional built-in reduce from the database workspace. |
 | Mango selectors, index creation and find | documents/routes-mango.js | Run and explain Mango queries in accessible databases. Inspect native indexes and create a JSON index. Use classic for other index management. |
 | Search index creation, editing and search queries | search | Classic |
@@ -25,6 +25,14 @@ The existing /_utils/ entry serves Fauxton. DoeDB pins v1.3.6 in rebar.config.sc
 1. Account and database permission management. V2 supports database permission inspection. Server administrators can list and create ordinary accounts on supported standalone installations. Editing database security, changing existing roles and changing passwords remain gaps.
 2. Document and query workflows. V2 covers ordinary document CRUD, Mango find/explain, JSON index creation, partition browsing and named views in either scope. V2 compares reported revision bodies and attachment stubs. Use classic for conflict resolution, custom reducers and broader design-document editing.
 3. Server operations. Individual replication jobs, active tasks, view cleanup, cluster setup/configuration and CORS remain classic workflows.
+
+## Database changes
+
+On the signed-in database-wide document list, open **Database changes** and choose **Read first page**. Each request reads up to 20 native main-only change rows. Continue from the exact server checkpoint or restart at the beginning. Pending is the server’s estimate at that read. A live link opens the current document. Changes can be coalesced, and pages read at different times do not form a historical snapshot. The panel does not poll, fetch bodies or query the time-sequence index.
+
+A database-wide feed can include documents from every partition. Exit a named partition explicitly to use this panel. The server checks database membership when it receives each feed request. A standalone additional-reader grant does not grant feed access. V2 compares the session name and set of roles before the request and after reading the response. A role change closes the workspace and requires a fresh load. These separate requests cannot detect every intervening database membership change. A subsequent native denial clears the feed. Closing or hiding the workspace clears the page and checkpoint. V2 rejects incomplete or ambiguous pages and responses over 256 KiB. Use classic for additional feed controls.
+
+Run `python test/doedb-v2/changes.py` on the disposable standalone browser fixture.
 
 ## Database maintenance
 
