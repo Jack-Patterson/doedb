@@ -583,7 +583,7 @@ async function load(caller, sessionError, generation, report) {
   if (!listed || scopeDenied || !workspaceCurrent(generation)) return;
   detail.hidden = false;
   if (caller) {
-    enableExplain();
+    enableExplain(verifyRoles);
     enableViews(verifyRoles);
     enableIndexes();
     if (!db.startsWith("_")) enableNewDocument(caller);
@@ -606,7 +606,7 @@ function showError(error, message, container) {
 if (accountState()) openAccountPage();
 else enableWorkspaceAccount();
 
-function enableExplain() {
+function enableExplain(verifyRoles) {
   const panel = document.querySelector("#explain");
   const query = document.querySelector("#query");
   const submit = document.querySelector("#plan");
@@ -614,7 +614,7 @@ function enableExplain() {
   const output = document.querySelector("#plan-results");
   let pending;
   panel.hidden = false;
-  enableFind(panel, query);
+  enableFind(panel, query, verifyRoles);
 
   function reset() {
     pending?.abort();

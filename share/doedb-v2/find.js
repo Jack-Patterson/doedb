@@ -42,6 +42,49 @@ function showMatches(output, docs) {
   output.append(list);
 }
 
+function showExecutionStats(output, stats, count) {
+  const section = document.createElement("section"), heading = document.createElement("h2");
+  section.className = "execution-stats";
+  heading.textContent = "Execution statistics";
+  section.append(heading);
+  const note = document.createElement("p");
+  section.append(note);
+  output.append(section);
+  if (stats === undefined) {
+    note.textContent = "The server did not report statistics for this page.";
+    return;
+  }
+  const labels = {
+    total_keys_examined: "Index keys examined", total_docs_examined: "Documents examined",
+    total_quorum_docs_examined: "Quorum documents examined", results_returned: "Results returned",
+    execution_time_ms: "Server execution time (ms)"
+  };
+  try {
+    const fields = protocolFields(stats);
+    const keys = Object.keys(fields);
+    if (!keys.length || keys.some(key => !Object.hasOwn(labels, key))) throw new Error();
+    const list = document.createElement("dl");
+    for (const [key, label] of Object.entries(labels)) {
+      const token = fields[key];
+      if (token !== undefined) {
+        const syntax = key === "execution_time_ms" ? /^(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/ : /^(?:0|[1-9]\d*)$/;
+        if (typeof token !== "string" || !syntax.test(token) ||
+            (key === "results_returned" && token !== String(count))) throw new Error();
+      }
+      const pair = document.createElement("div");
+      const term = document.createElement("dt"), value = document.createElement("dd");
+      term.textContent = label;
+      value.textContent = token ?? "Not reported";
+      pair.append(term, value);
+      list.append(pair);
+    }
+    note.textContent = "Measured by the server for this Find page. Server time excludes the browser round trip.";
+    section.append(list);
+  } catch {
+    note.textContent = "The server returned an unreadable or unsupported statistics object for this page.";
+  }
+}
+
 function showQueryError(status, output, code, wire) {
   if ([401, 403].includes(code)) {
     status.textContent = "This session cannot query this database (HTTP " + code + ").";
@@ -62,7 +105,7 @@ function showQueryError(status, output, code, wire) {
   } catch { /* Non-JSON responses still show the HTTP status. */ }
 }
 
-function enableFind(panel, editor) {
+function enableFind(panel, editor, verifyRoles) {
   const run = document.querySelector("#run-query");
   const more = document.querySelector("#more-matches");
   const status = document.querySelector("#find-status");
@@ -90,6 +133,7 @@ function enableFind(panel, editor) {
   editor.addEventListener("input", reset);
   panel.addEventListener("toggle", () => { if (!panel.open) reset(); });
   onWorkspaceExit(reset);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) reset(); });
 
   async function execute(next) {
     if (pending) return;
@@ -120,6 +164,12 @@ function enableFind(panel, editor) {
         editor.focus();
         return;
       }
+      if (Object.hasOwn(query, "execution_stats") &&
+          Object.keys(parseDocumentPage(source)).filter(key => originalKey(key) === "execution_stats").length > 1) {
+        status.textContent = "Use only one top-level execution_stats option.";
+        editor.focus();
+        return;
+      }
       body = next ? withBookmark(source, query, bookmark) : source;
     } catch {
       status.textContent = "Enter a valid Mango JSON object.";
@@ -130,13 +180,14 @@ function enableFind(panel, editor) {
     pending = controller;
     run.setAttribute("aria-disabled", "true");
     more.setAttribute("aria-disabled", "true");
+    output.replaceChildren();
     status.textContent = "Reading matches…";
     try {
       const {response, wire} = await queryResponse(queryPath("_find"), {
         method: "POST", mode: "same-origin", credentials: "same-origin", redirect: "error",
         cache: "no-store", headers: {"Content-Type": "application/json", Accept: "application/json"},
         body, signal: controller.signal
-      });
+      }, verifyRoles);
       if (pending !== controller) return;
       if (!response.ok) {
         reset();
@@ -144,12 +195,13 @@ function enableFind(panel, editor) {
         if (next) run.focus();
         return;
       }
-      const {docs, warning, bookmark: token} = protocolFields(parseDocumentPage(wire));
+      const {docs, warning, execution_stats: stats, bookmark: token} = protocolFields(parseDocumentPage(wire));
       const stringToken = value => typeof value === "string" && value.startsWith("s");
       if (!Array.isArray(docs) || !docs.every(item => item && typeof item === "object" && !Array.isArray(item)) ||
           (warning !== undefined && !stringToken(warning)) ||
           (token !== undefined && token !== null && !stringToken(token))) throw new Error();
       output.replaceChildren();
+      if (query.execution_stats === true) showExecutionStats(output, stats, docs.length);
       showMatches(output, docs);
       page++;
       if (!Object.hasOwn(query, "bookmark")) run.textContent = "Restart query";

@@ -156,6 +156,16 @@ to another index. If documents, indexes or the selected plan change, choose
 **Restart query** to run the original editor text from the beginning. If the editor
 contains a pasted bookmark, remove it first and choose **Run query**.
 
+For measured statistics, add `"execution_stats": true` to the query and choose **Run query**.
+Each Find page can report index keys, documents and quorum documents examined, results
+returned, and server execution time in milliseconds. Values retain their exact wire spelling.
+A missing field is marked **Not reported**. An ambiguous or unsupported statistics object
+leaves the matching documents available with a notice. An ambiguous top-level response
+invalidates the page. Counts describe this request only and do not establish a covering
+index or the selected plan. Explain makes a separate request for a proposed plan.
+Run `python test/doedb-v2/find_stats.py` on the same disposable fixture to check the
+two-shard global and partition paths and the correspondence to the native response.
+
 With the same disposable instance, credentials and environment as the CRUD
 test above, run `python test/doedb-v2/find.py`. It creates and removes a database
 and checks member and administrator queries, pagination across equal index keys,
