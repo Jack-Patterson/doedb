@@ -198,9 +198,16 @@ body.account-covered > main {position:absolute;pointer-events:none}
 #user-directory input {display:block;width:min(100%,26rem);box-sizing:border-box}
 #user-directory button {margin:.2rem .3rem .2rem 0}
 
-#replication-status {margin:1rem 0;padding:.75rem 1.1rem;border:1px solid var(--line);border-radius:.6rem;background:var(--panel)}
-#replication-status summary {cursor:pointer;font-weight:650;color:var(--accent)}
-#replication-status p {margin:.55rem 0}
+#active-tasks,#replication-status {margin:1rem 0;padding:.75rem 1.1rem;border:1px solid var(--line);border-radius:.6rem;background:var(--panel)}
+#active-tasks summary,#replication-status summary {cursor:pointer;font-weight:650;color:var(--accent)}
+#active-tasks p,#replication-status p {margin:.55rem 0}
+#tasks-results h2 {margin:1rem 0 .25rem;font-size:1rem}
+#tasks-results ul {list-style:none;margin:0;padding:0}
+#tasks-results dl {display:flex;flex-wrap:wrap;gap:.4rem 1.25rem;margin:0;padding:.55rem 0;border-top:1px solid var(--line)}
+#tasks-results dl div {min-width:0;max-width:100%}
+#tasks-results dt {color:var(--muted);font-size:.85rem}
+#tasks-results dd {margin:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#tasks-refresh[aria-disabled=true] {opacity:.7;cursor:wait}
 #replication-message:empty {margin:0}
 #replication-counts:not([hidden]) {display:flex;flex-wrap:wrap;gap:.8rem 2rem;margin-top:.8rem}
 #replication-counts h2 {font-size:.95rem}

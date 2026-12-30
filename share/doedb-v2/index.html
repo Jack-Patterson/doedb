@@ -12,6 +12,7 @@
 <script defer src="security.js"></script>
 <script defer src="users.js"></script>
 <script defer src="replication.js"></script>
+<script defer src="active-tasks.js"></script>
 <script defer src="databases.js"></script>
 <script defer src="maintenance.js"></script>
 <script defer src="indexes.js"></script>
@@ -52,6 +53,15 @@
 </div>
 <button type="button" id="read-db" hidden>Check current database</button>
 </div>
+<details id="active-tasks" hidden>
+<summary>Active tasks</summary>
+<p>Refresh for a snapshot of work reported by responding nodes. Replication and unrecognized task types show counts only.</p>
+<button type="button" id="tasks-refresh">Refresh tasks</button>
+<button type="button" id="tasks-cancel" hidden>Cancel read</button>
+<p id="tasks-status" role="status"></p>
+<div id="tasks-results"></div>
+<p><a href="../#activetasks">Active tasks in classic</a> · <a href="../#replication">Individual replication jobs in classic</a></p>
+</details>
 <details id="replication-status" hidden>
 <summary>Replication status</summary>
 <p>See how many replication jobs the scheduler reports. <a href="../#replication">Open individual jobs in classic</a></p>
