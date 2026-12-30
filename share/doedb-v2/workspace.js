@@ -270,7 +270,10 @@ async function load(caller, sessionError, generation, report) {
   }
   if (catalog && caller && partition === null) {
     enableDatabaseCreation(caller);
-    if (report.roles.includes("_admin")) enableUserDirectory(caller, report);
+    if (report.roles.includes("_admin")) {
+      enableUserDirectory(caller, report);
+      enableReplicationStatus(caller);
+    }
   }
   if (!catalog && !routableDatabase(db)) {
     statusLine.textContent = "Invalid database name.";
