@@ -359,3 +359,14 @@ body.account-covered > main {position:absolute;pointer-events:none}
 #bulk-rows pre {white-space:pre-wrap;overflow-wrap:anywhere;max-height:12rem;overflow:auto;margin:.25rem 0 .65rem;background:var(--code);padding:.5rem;border:1px solid var(--line)}
 #bulk-consent-label[hidden] {display:none}
 #bulk-consent-label:not([hidden]) ~ #bulk-submit {background:#872e32;color:white}
+
+#search-form label {display:block;margin-top:.55rem}
+#search-form [hidden] {display:none}
+#search-form select,#search-form input {width:100%;max-width:32rem}
+#search-form input {display:block}
+#search-hits {padding-left:1.6rem;overflow-wrap:anywhere}
+#search-hits pre {max-height:10rem;margin:.3rem 0 .7rem}
+#search-panel > summary {font-weight:650;color:var(--accent)}
+#search-target {font-family:ui-monospace,monospace;overflow-wrap:anywhere}
+#search-form {margin-top:.6rem}
+#search-form p {margin:.5rem 0;color:var(--muted);font-size:.9rem}

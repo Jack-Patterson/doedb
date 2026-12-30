@@ -8,9 +8,15 @@ function enableDesigns(verifyRoles, clearViews, openTarget) {
   const picker = el("choice"), field = el("field"), member = el("member"), status = el("status");
   let active, next, entries = [], fields = [], members = [];
   let inspected;
+  const search = enableDesignSearch(verifyRoles, code => {
+    clear();
+    clearViews();
+    status.textContent = "Search access denied (HTTP " + code + "). The previous design was cleared.";
+  });
   panel.hidden = false;
 
   function clearBody() {
+    search.clear();
     inspected = null;
     el("edit-reducer").hidden = true;
     el("edit-reducer").onclick = null;
@@ -105,6 +111,7 @@ function enableDesigns(verifyRoles, clearViews, openTarget) {
         typeof token === "string" && token.startsWith("s") && nativeRevision(token.slice(1))))) throw new Error();
     }
     inspected = {...target, wire};
+    search.selected(record, target);
     fields = labeledEntries(record, field);
     const preferred = fields.slice(0, fieldLimit).findIndex(([key]) => !originalKey(key).startsWith("_"));
     field.selectedIndex = Math.max(0, preferred);
