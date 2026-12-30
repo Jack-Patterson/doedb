@@ -12,6 +12,7 @@ const detailResults = document.querySelector("#detail-results");
 const title = document.querySelector("h1");
 const catalog = db === null;
 const pageSize = 30;
+let closeQueryBuilder;
 const prefix = params.get("prefix");
 
 function route(values) {
@@ -272,6 +273,7 @@ function enableLocator() {
 }
 
 function clearDocumentList() {
+  closeQueryBuilder?.();
   const locator = document.getElementById("locate-document");
   locator.hidden = true;
   locator.reset();
@@ -616,6 +618,7 @@ function enableExplain(verifyRoles) {
   const output = document.querySelector("#plan-results");
   let pending;
   panel.hidden = false;
+  closeQueryBuilder = enableQueryBuilder(panel, query);
   enableFind(panel, query, verifyRoles);
 
   function reset() {
