@@ -853,9 +853,9 @@ body_length(#httpd{mochi_req = MochiReq}) ->
 body(#httpd{mochi_req = MochiReq, req_body = ReqBody}) ->
     case ReqBody of
         undefined ->
-            % Maximum size of document PUT request body (4GB)
+            % Maximum size of document PUT request body (2GB)
             MaxSize = chttpd_util:get_chttpd_config_integer(
-                "max_http_request_size", 4294967296
+                "max_http_request_size", 2147483647
             ),
             Begin = os:timestamp(),
             try
@@ -1478,7 +1478,7 @@ maybe_decompress(Httpd, Body) ->
     case header_value(Httpd, "Content-Encoding", "identity") of
         "gzip" ->
             try
-                zlib:gunzip(Body)
+                couch_util:gunzip_with_limit(Body)
             catch
                 error:data_error ->
                     throw({bad_request, "Request body is not properly gzipped."})

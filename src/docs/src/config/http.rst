@@ -213,6 +213,8 @@ HTTP Server Options
 
         .. versionchanged:: 3.2 moved from [httpd] to [chttpd] section
 
+        .. versionchanged:: 3.5.4 default lowered from 4,294,967,296 to 2,147,483,647 bytes
+
         Limit the maximum size of the HTTP request body. This setting applies
         to all requests and it doesn't discriminate between single vs.
         multi-document operations. So setting it to 1MB would block a
@@ -223,7 +225,16 @@ HTTP Server Options
         large HTTP requests rather than for limiting maximum document sizes. ::
 
             [chttpd]
-            max_http_request_size = 4294967296 ; 4 GB
+            max_http_request_size = 2147483647
+
+        Gzip-encoded JSON request bodies must also fit the limit after
+        decompression. The limit also applies when returning a gzip-compressed
+        attachment inline as JSON. Clients that need larger requests or inline
+        attachments can split batches, fetch attachments directly, or ask the
+        operator to set an explicit limit in bytes. A setting of 4294967296
+        restores the previous configured ceiling. Other limits still apply.
+        Session creation has a separate limit of 1,048,576 bytes, including
+        the decoded size of a gzip-encoded JSON login.
 
         .. warning::
            Before version 2.1.0 :config:option:`couchdb/max_document_size` was
