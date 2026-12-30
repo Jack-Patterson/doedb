@@ -26,14 +26,14 @@ function enableViews(verifyRoles) {
 
   let clearDesigns;
   if (partition === null) {
-    const workbench = enableDesigns(verifyRoles, clearChoices);
+    const openTarget = enableViewEditor(() => { clearChoices(); clearDesigns(); }, verifyRoles);
+    const workbench = enableDesigns(verifyRoles, clearChoices, openTarget);
     clearDesigns = workbench.clear;
     get("inspect-view-design").hidden = false;
     get("inspect-view-design").onclick = () => {
       const choice = choices[picker.selectedIndex];
       if (choice) workbench.open({id: "_design/" + choice.name, rev: choice.rev});
     };
-    const openTarget = enableViewEditor(clearChoices, verifyRoles);
     get("edit-selected-view").hidden = false;
     get("edit-selected-view").onclick = () => {
       const choice = choices[picker.selectedIndex];

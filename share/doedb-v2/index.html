@@ -249,14 +249,16 @@
 <div id="view-results"></div>
 <details id="ve-panel" hidden>
 <summary>Manage a named view</summary>
-<p>Changes affect the design document across this database. New designs inherit the database’s partition setting. The server authorizes each change. Use <a href="../">classic</a> for custom reducers, edits to attached designs or conflict management.</p>
+<p>Changes affect the design document across this database. New designs inherit the database’s partition setting. The server authorizes each change. Use <a href="../">classic</a> for unrestricted design editing or conflict management. Open an existing JavaScript reducer from Design documents.</p>
 <label for="ve-design">Design name (without _design/)</label><input id="ve-design" maxlength="256" autocomplete="off">
 <label for="ve-name">View name</label><input id="ve-name" maxlength="256" autocomplete="off">
 <button type="button" id="ve-load">Read target</button>
 <button type="button" id="ve-reset" hidden>Choose another target</button>
 <div id="ve-fields" hidden>
-<label for="ve-map">JavaScript map function</label><textarea id="ve-map" placeholder="function (doc) { emit(doc._id, 1); }" rows="5" maxlength="16384" spellcheck="false" autocomplete="off"></textarea>
-<label for="ve-reduce">Reduce</label><select id="ve-reduce"><option value="">None</option><option>_count</option><option>_sum</option><option>_stats</option></select>
+<label id="ve-map-label" for="ve-map">JavaScript map function</label><textarea id="ve-map" placeholder="function (doc) { emit(doc._id, 1); }" rows="5" maxlength="16384" spellcheck="false" autocomplete="off"></textarea>
+<label id="ve-reduce-label" for="ve-reduce">Reduce</label><select id="ve-reduce"><option value="">None</option><option>_count</option><option>_sum</option><option>_stats</option></select>
+<label id="ve-custom-label" for="ve-custom" hidden>JavaScript reduce function</label>
+<textarea id="ve-custom" rows="6" maxlength="16384" autocomplete="off" spellcheck="false" hidden></textarea>
 <button type="button" id="ve-review">Review change</button>
 <button type="button" id="ve-remove" hidden>Review removal…</button>
 </div>
@@ -267,6 +269,11 @@
 <dl id="ve-removal-target"></dl>
 <p>Queries using this named view will stop working. The design document stays in the database, including when its last view is removed.</p>
 </section>
+<section id="ve-comparison" aria-label="Review reducer change" hidden>
+<h4>Saved reducer</h4><pre id="ve-old" tabindex="0"></pre>
+<h4>Proposed reducer</h4><pre id="ve-new" tabindex="0"></pre>
+<p>Changing this function can rebuild the index and change results for everyone using this view. A concurrent conflict can still arrive after the final check.</p>
+</section>
 <div class="ve-buttons">
 <button type="button" id="ve-back" hidden>Back to editing</button>
 <button type="button" id="ve-confirm" hidden>Confirm view change</button>
@@ -275,7 +282,7 @@
 </details>
 <details id="designs" hidden>
 <summary>Design documents</summary>
-<p>List database-wide design IDs and revisions, including designs without views. Select a revision to read its definitions and metadata.</p>
+<p>List database-wide design IDs and revisions, including designs without views. Each page reads the live list. Select a revision to read its definitions and metadata.</p>
 <button type="button" id="design-list">List designs</button>
 <button type="button" id="design-next" hidden>Next designs</button>
 <div id="design-choices" hidden>
@@ -292,6 +299,7 @@
 <div id="design-members" hidden><label for="design-member">Definition</label><select id="design-member"></select></div>
 <p id="design-note"></p>
 <div id="design-definition"></div>
+<button id="design-edit-reducer" type="button" hidden>Edit this JavaScript reducer…</button>
 <details id="design-wire"><summary>Raw revision JSON</summary><pre id="design-raw" tabindex="0"></pre></details>
 </section>
 </details>

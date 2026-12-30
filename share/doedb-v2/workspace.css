@@ -188,6 +188,7 @@ body.account-covered > main,body.account-covered > main dialog,body.account-cove
 body.account-covered > main {position:absolute;pointer-events:none}
 
 #ve-panel {margin-top:.75rem;border-top:1px solid var(--line);padding-top:.65rem}
+#ve-panel [hidden] {display:none}
 #ve-panel label {display:block;margin-top:.5rem}
 #ve-panel input,#ve-panel select {max-width:100%}
 #ve-status,#ve-current {overflow-wrap:anywhere}

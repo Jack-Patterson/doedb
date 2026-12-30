@@ -1,15 +1,19 @@
 "use strict";
 
-function enableDesigns(verifyRoles, clearViews) {
+function enableDesigns(verifyRoles, clearViews, openTarget) {
   const el = id => document.getElementById("design-" + id);
   const panel = document.getElementById("designs");
   const root = "../../" + encodeURIComponent(db) + "/";
   const pageSize = 20, fieldLimit = 64;
   const picker = el("choice"), field = el("field"), member = el("member"), status = el("status");
   let active, next, entries = [], fields = [], members = [];
+  let inspected;
   panel.hidden = false;
 
   function clearBody() {
+    inspected = null;
+    el("edit-reducer").hidden = true;
+    el("edit-reducer").onclick = null;
     fields = []; members = [];
     el("body").hidden = true;
     el("wire").open = false;
@@ -53,6 +57,8 @@ function enableDesigns(verifyRoles, clearViews) {
     el("definition").append(heading, pre);
   }
   function renderMember() {
+    el("edit-reducer").hidden = true;
+    el("edit-reducer").onclick = null;
     el("definition").replaceChildren();
     const [key, value] = fields[field.selectedIndex];
     const selected = members[member.selectedIndex];
@@ -60,6 +66,16 @@ function enableDesigns(verifyRoles, clearViews) {
     const [subkey, definition] = selected;
     if (originalKey(key) === "views" && originalKey(subkey) !== "lib" && definition &&
         typeof definition === "object" && !Array.isArray(definition)) {
+      const name = originalKey(subkey);
+      const reducer = firstMember(definition, "reduce");
+      if (inspected && typeof reducer === "string" && reducer.startsWith("s") && customReducerSource(reducer.slice(1)) &&
+          name.length <= 256 && routableDatabase(name) && inspected.id.slice(8).length <= 256) {
+        try {
+          viewDesign(inspected.wire, inspected.id.slice(8), name, true);
+          el("edit-reducer").hidden = false;
+          el("edit-reducer").onclick = () => openTarget(inspected.id.slice(8), name, inspected.rev);
+        } catch { /* Unsupported or conflicted designs stay readable. */ }
+      }
       const parts = Object.entries(definition);
       if (parts.length && parts.length <= 8) {
         for (const [part, data] of parts) renderValue(data, originalKey(part));
@@ -88,6 +104,7 @@ function enableDesigns(verifyRoles, clearViews) {
       if (group !== undefined && !(Array.isArray(group) && group.every(token =>
         typeof token === "string" && token.startsWith("s") && nativeRevision(token.slice(1))))) throw new Error();
     }
+    inspected = {...target, wire};
     fields = labeledEntries(record, field);
     const preferred = fields.slice(0, fieldLimit).findIndex(([key]) => !originalKey(key).startsWith("_"));
     field.selectedIndex = Math.max(0, preferred);
@@ -148,7 +165,11 @@ function enableDesigns(verifyRoles, clearViews) {
           "Design read unavailable (HTTP " + response.status + ").";
         return;
       }
-      if (target) inspect(value, target); else list(value, start);
+      if (target) inspect(value, target);
+      else {
+        list(value, start);
+        if (start && !next && document.activeElement === document.body) (entries.length ? picker : el("list")).focus();
+      }
     } catch (error) {
       if (active !== c) return;
       clear();
