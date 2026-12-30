@@ -24,7 +24,15 @@ function enableViews(verifyRoles) {
   let pending;
   panel.hidden = false;
 
+  let clearDesigns;
   if (partition === null) {
+    const workbench = enableDesigns(verifyRoles, clearChoices);
+    clearDesigns = workbench.clear;
+    get("inspect-view-design").hidden = false;
+    get("inspect-view-design").onclick = () => {
+      const choice = choices[picker.selectedIndex];
+      if (choice) workbench.open({id: "_design/" + choice.name, rev: choice.rev});
+    };
     const openTarget = enableViewEditor(clearChoices, verifyRoles);
     get("edit-selected-view").hidden = false;
     get("edit-selected-view").onclick = () => {
@@ -95,7 +103,7 @@ function enableViews(verifyRoles) {
         // An omitted option inherits the database setting.
         const suffix = options?.partitioned === true ? " (partition required)" : "";
         picker.add(new Option(id + " · " + view + suffix, String(choices.length)));
-        choices.push({name, view, reduce: typeof fields.reduce === "string" && fields.reduce.startsWith("s")});
+        choices.push({name, view, rev: protocolFields(row.value).rev.slice(1), reduce: typeof fields.reduce === "string" && fields.reduce.startsWith("s")});
       }
     }
     nextId = rows[designLimit] ? rowId(rows[designLimit]) : null;
@@ -179,6 +187,7 @@ function enableViews(verifyRoles) {
       if (pending !== controller || controller.signal.aborted || !workspaceCurrent() || !panel.open || document.hidden) return;
       if ([401, 403].includes(response.status)) {
         clearChoices();
+        clearDesigns?.();
         resetKeys();
         status.textContent = "This session cannot " + (discover ? "discover" : "run") + " views here (HTTP " + response.status + ").";
       } else if (!response.ok) {

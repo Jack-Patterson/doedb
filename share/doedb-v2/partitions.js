@@ -151,7 +151,9 @@ async function loadPartition(caller, verifyRoles) {
       suspendPartitionIndexes = enableIndexes(verifyRoles);
       document.getElementById("partition-query-limit").hidden = false;
       enableViews(verifyRoles);
-      document.querySelector("#view-scope").textContent = "Discovery reads database design documents. Runs use only partition-local views in the selected partition.";
+      const scopeNote = document.querySelector("#view-scope");
+      scopeNote.textContent = "Discovery reads database design documents. Runs use only partition-local views in the selected partition. ";
+      scopeNote.append(link("Inspect designs in the database workspace", route({db})));
     }
   } catch (error) {
     if (partitionClosed) return;
