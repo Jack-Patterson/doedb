@@ -14,6 +14,7 @@ const catalog = db === null;
 const pageSize = 30;
 
 function route(values) {
+  if (partition !== null && values.db === db && ("doc" in values || "from" in values)) values = {...values, partition};
   return "?" + new URLSearchParams(values);
 }
 
@@ -108,7 +109,7 @@ form.addEventListener("submit", event => {
 form.addEventListener("input", event => event.target.setCustomValidity(""));
 const trail = document.querySelector("#trail");
 trail.append(catalog ? "Workspace" : link("Databases", "?"));
-if (!catalog && doc !== null) trail.append(" / ", link("Document list", route(cursor === null ? {db} : {db, from: cursor})));
+if (!catalog && doc !== null) trail.append(" / ", link("Document list", route({db, ...(partition !== null ? {partition} : {}), ...(cursor !== null ? {from: cursor} : {})})));
 title.textContent = catalog ? "Databases" : db;
 document.title = (doc ?? title.textContent) + " · DoeDB";
 document.querySelector("#section").textContent = catalog ? "Server directory" : "Documents";
@@ -225,10 +226,14 @@ async function load() {
     guest = error.status === 401;
     identity.textContent = "Session details unavailable";
   }
-  if (catalog && caller) enableDatabaseCreation(caller);
+  if (catalog && caller && partition === null) enableDatabaseCreation(caller);
   if (!catalog && !routableDatabase(db)) {
     statusLine.textContent = "Invalid database name.";
     return;
+  }
+  if (partition !== null) {
+    if (catalog) { statusLine.textContent = "Choose a database before opening a partition."; return; }
+    return loadPartition(caller);
   }
   const query = new URLSearchParams({limit: String(pageSize + 1)});
   const start = cursor ?? doc;
@@ -352,13 +357,12 @@ function enableExplain() {
     submit.setAttribute("aria-disabled", "true");
     status.textContent = "Requesting a plan…";
     try {
-      const response = await fetch(new URL("../../" + encodeURIComponent(db) + "/_explain", location.href), {
+      const {response, wire} = await queryResponse(queryPath("_explain"), {
         method: "POST", mode: "same-origin", credentials: "same-origin", redirect: "error",
         cache: "no-store", headers: {"Content-Type": "application/json", Accept: "application/json"},
         body, signal: controller.signal
       });
       if (!response.ok) throw Object.assign(new Error(), {status: response.status});
-      const wire = await response.text();
       if (pending !== controller) return;
       const plan = JSON.parse(wire);
       const selected = indexLabel(plan?.index);

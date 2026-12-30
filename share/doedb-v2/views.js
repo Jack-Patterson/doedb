@@ -54,6 +54,7 @@ function enableViews() {
     if (!Array.isArray(rows)) throw new Error();
     for (const {id, doc: design} of rows.slice(0, designLimit)) {
       if (!id.startsWith("_design/") || design?.language === "query") continue;
+      if (partition !== null && design.options?.partitioned === false) continue;
       const name = id.slice("_design/".length);
       if (!routableDatabase(name)) continue;
       for (const [view, definition] of Object.entries(design?.views ?? {})) {
@@ -104,11 +105,10 @@ function enableViews() {
     output.replaceChildren();
     status.textContent = discover ? "Reading design documents…" : "Reading view rows…";
     try {
-      const url = new URL(root + path, location.href);
+      const url = new URL(discover ? root + path : queryPath(path), location.href);
       url.search = params.toString();
-      const response = await fetch(url, {mode: "same-origin", credentials: "same-origin", redirect: "error",
+      const {response, wire} = await queryResponse(url, {mode: "same-origin", credentials: "same-origin", redirect: "error",
         headers: {Accept: "application/json"}, cache: "no-store", signal: controller.signal});
-      const wire = await response.text();
       if (pending !== controller) return;
       if ([401, 403].includes(response.status)) {
         clearChoices();

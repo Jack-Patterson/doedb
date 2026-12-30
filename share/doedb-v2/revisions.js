@@ -1,6 +1,6 @@
 "use strict";
 
-function enableRevisions(record, caller) {
+function enableRevisions(record, caller, onIdentityFailure) {
   const panel = document.getElementById("revisions");
   const get = id => document.getElementById("rev-" + id);
   const left = get("left"), right = get("right"), button = get("compare"), status = get("status");
@@ -41,8 +41,19 @@ function enableRevisions(record, caller) {
     return active === c && panel.open && !document.hidden && !c.signal.aborted;
   }
   async function verify(c) {
-    if (await sessionName(c) !== caller) throw new Error("Account changed. Reload the document.");
     if (!current(c)) throw new Error("Read canceled.");
+    let name;
+    try {
+      name = await sessionName(c);
+    } catch (error) {
+      if (active === c && panel.open && !document.hidden) onIdentityFailure?.("Could not verify the signed-in account.");
+      throw error;
+    }
+    if (!current(c)) throw new Error("Read canceled.");
+    if (name !== caller) {
+      onIdentityFailure?.("The signed-in account changed.");
+      throw new Error("Account changed. Reload the document.");
+    }
   }
   async function read(query, c) {
     const response = await fetch(base + "?" + query, {mode: "same-origin", credentials: "same-origin",
@@ -208,4 +219,5 @@ function enableRevisions(record, caller) {
   window.addEventListener("pageshow", e => { if (e.persisted) suspend(); });
   document.addEventListener("visibilitychange", () => { if (document.hidden) suspend(); });
   panel.hidden = false;
+  return suspend;
 }

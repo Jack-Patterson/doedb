@@ -6,9 +6,9 @@ The existing /_utils/ entry serves Fauxton. DoeDB pins v1.3.6 in rebar.config.sc
 | --- | --- | --- |
 | Session login, logout, admin creation and password changes | auth | In-place cookie sign-in preserves the database, page, document and field URL. Classic sign-in is also available. |
 | Database directory, paging, jump by name, metadata, create, delete and partitioned databases | databases | Server directory, key-based paging, known-name open, on-demand type and document count, and confirmed ordinary or partitioned database creation. Use classic for deletion and maintenance. |
-| Document lists, global and partition navigation, JSON editor, create, copy, delete, attachment handling and revision browser | documents | Global list, paging, exact JSON/field inspection, create, revision-checked edit and confirmed delete, and revision-scoped attachment inspection, download and changes on ordinary documents |
+| Document lists, global and partition navigation, JSON editor, create, copy, delete, attachment handling and revision browser | documents | Global and named-partition lists, paging, exact JSON/field inspection, create, revision-checked edit and confirmed delete, and revision-scoped attachment inspection, download and changes on ordinary documents |
 | Changes feed and design document metadata | documents/routes-documents.js | Classic |
-| Create, edit and query map/reduce views | documents/routes-index-editor.js | Discover and run existing database-wide views. Use classic to create or edit views and query within a partition. |
+| Create, edit and query map/reduce views | documents/routes-index-editor.js | Discover and run existing global or partition-local views. Use classic to create or edit views. |
 | Mango selectors, index creation and find | documents/routes-mango.js | Run and explain Mango queries in accessible databases. Inspect native indexes and create a JSON index. Use classic for other index management. |
 | Search index creation, editing and search queries | search | Classic |
 | Database security roles, members and administrators | permissions | Inspect native administrator and member lists and the raw object. Change permissions in classic. |
@@ -23,7 +23,7 @@ The existing /_utils/ entry serves Fauxton. DoeDB pins v1.3.6 in rebar.config.sc
 ## Remaining parity priorities
 
 1. Account and database permission management. V2 supports database permission inspection. Database security editing, account creation, user/role assignment, logout and password changes remain gaps.
-2. Document and query workflows. V2 covers ordinary document CRUD, Mango find/explain, JSON index creation and database-wide named views. V2 compares reported revision bodies and attachment stubs. Conflict resolution, partition navigation and design/view editing remain classic workflows.
+2. Document and query workflows. V2 covers ordinary document CRUD, Mango find/explain, JSON index creation, partition browsing and named views in either scope. V2 compares reported revision bodies and attachment stubs. Conflict resolution and design/view editing remain classic workflows.
 3. Server operations. Replication jobs, active tasks, maintenance, cluster setup/configuration and CORS remain classic workflows.
 
 ## Database permissions
@@ -159,9 +159,9 @@ Leave the key blank to read all keys within the row limit, or enter an exact JSO
 key, including `null`. V2 sends the key as typed. Each explicit GET requests at
 most 50 rows. If 50 rows arrive, more may match. Duplicate emissions remain
 separate, and **Raw view response** shows the returned JSON text.
-V2 runs database-wide views. Discovery also lists partition-local views. Explicit
+The database-wide workspace also lists partition-local views. Explicit
 partition-local definitions are labeled. A design that omits the setting inherits
-the database default. Use classic to choose a partition. Server permissions apply
+the database default. Choose a partition under Database details to run local views. Server permissions apply
 to discovery and execution.
 
 Run `python test/doedb-v2/views.py` with the same disposable credentials and
@@ -221,3 +221,13 @@ On a signed-in ordinary document with a live winner, expand **Revisions and conf
 Select two distinct revisions and choose **Compare revisions**. Whole response preserves each native JSON text. The field selector compares up to 128 top-level entries by name and occurrence, including attachment stubs, ordering within nested objects, and exact numeric tokens. Attachment bytes are never requested. Each response is limited to 256 KiB decoded. Closing or hiding the panel clears its data. A read rechecks the signed-in account and comparison rechecks the winner and reported revision list. A snapshot can change after that check. Use classic for conflict resolution and fully deleted documents.
 
 Run `python test/doedb-v2/revisions.py` against a disposable release with the same environment as the attachment suite.
+
+## Partition workspace
+
+From a document list, open **Database details**. When the server reports a partitioned database, enter a known partition ID. V2 does not enumerate partition names. The native ID is a nonempty UTF-8 prefix before the first colon in a document ID and cannot start with an underscore. V2 also excludes control characters and standalone dot segments for URL safety. Use **All database documents** to leave the scope.
+
+The partition workspace reads the native partition metadata and up to 30 document IDs per page, with one lookahead ID for continuation. A valid unused partition returns an empty page. The scoped document and field inspector preserve the partition and list cursor on return. Revision comparisons use the native document endpoint for the selected complete ID. Editing and attachment operations remain in the database-wide workspace.
+
+Mango Find, Explain and named-view execution use only the selected partition endpoint. Include an explicit integer limit from 1 to 50 for Find. Each query keeps the original JSON text and existing bookmark rules. Named-view discovery reads design definitions at database scope and skips explicitly global views. Scoped execution preserves duplicate rows and has a 50-row limit. Partition and revision reads recheck the signed-in account. If a check fails after the workspace opens, V2 clears the snapshot and cancels pending reads. Hiding the page also clears it. If the initial session check fails, sign in on the same URL or reload to try again. An additional document-reader grant does not authorize partition navigation.
+
+Run `python test/doedb-v2/partitions.py` with the release, credentials and screenshot environment used by the revisions suite.

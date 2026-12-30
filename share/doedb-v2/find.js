@@ -104,6 +104,15 @@ function enableFind(panel, editor) {
     try {
       query = JSON.parse(source);
       if (!query || typeof query !== "object" || Array.isArray(query)) throw new Error();
+      if (partition !== null) {
+        const limits = Object.entries(parseDocumentPage(source)).filter(([key]) => originalKey(key) === "limit");
+        const token = limits.length === 1 ? limits[0][1] : null;
+        if (typeof token !== "string" || !/^(?:[1-9]|[1-4][0-9]|50)$/.test(token)) {
+          status.textContent = "Include one integer limit from 1 to 50 to run a partition query.";
+          editor.focus();
+          return;
+        }
+      }
       // Multiple top-level bookmarks would make the continuation ambiguous.
       if (Object.hasOwn(query, "bookmark") &&
           Object.keys(parseDocumentPage(source)).filter(key => originalKey(key) === "bookmark").length > 1) {
@@ -123,12 +132,11 @@ function enableFind(panel, editor) {
     more.setAttribute("aria-disabled", "true");
     status.textContent = "Reading matches…";
     try {
-      const response = await fetch(new URL("../../" + encodeURIComponent(db) + "/_find", location.href), {
+      const {response, wire} = await queryResponse(queryPath("_find"), {
         method: "POST", mode: "same-origin", credentials: "same-origin", redirect: "error",
         cache: "no-store", headers: {"Content-Type": "application/json", Accept: "application/json"},
         body, signal: controller.signal
       });
-      const wire = await response.text();
       if (pending !== controller) return;
       if (!response.ok) {
         reset();
