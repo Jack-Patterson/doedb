@@ -15,6 +15,7 @@
 <script defer src="active-tasks.js"></script>
 <script defer src="databases.js"></script>
 <script defer src="maintenance.js"></script>
+<script defer src="index-pin.js"></script>
 <script defer src="indexes.js"></script>
 <script defer src="view-editor.js"></script>
 <script defer src="views.js"></script>
@@ -180,6 +181,7 @@
 <summary>Query documents</summary>
 <p>Run a Mango query to read matching documents, or explain it to inspect the proposed index plan.</p>
 <p id="partition-query-limit" hidden>For partition results, include a limit from 1 to 50 in the query.</p>
+<button type="button" id="pin-open" aria-controls="indexes">Choose a strict index…</button>
 <button type="button" id="builder-toggle" aria-expanded="false" aria-controls="builder-panel">Build filters</button>
 <section id="builder-panel" aria-label="Mango filter builder" hidden>
 <p>Match all filters. Use dots for nested fields. Preview your query before putting it in the editor.</p>
@@ -274,6 +276,22 @@
 <button type="button" id="refresh-indexes">Refresh inventory</button>
 <p id="inventory-status" aria-live="polite"></p>
 <div id="index-list"></div>
+<section id="index-pin" aria-labelledby="pin-heading">
+<h3 id="pin-heading">Pin an index to a query</h3>
+<p>Prepare a strict index choice in the Mango editor. To compare two indexes, run each draft independently with Find or Explain. For measured Find counters, include <code>"execution_stats": true</code>.</p>
+<p id="pin-scope"></p>
+<label for="pin-choice">Named JSON index</label>
+<select id="pin-choice" disabled></select>
+<button type="button" id="pin-preview" disabled>Preview pinned query</button>
+<p id="pin-status" role="status"></p>
+<div id="pin-review" hidden>
+<p id="pin-question"></p>
+<pre id="pin-json" tabindex="0" aria-label="Proposed Mango query"></pre>
+<button type="button" id="pin-apply">Insert reviewed query</button>
+<button type="button" id="pin-cancel">Cancel preview</button>
+</div>
+</section>
+<div id="index-management">
 <h2>Define a JSON index</h2>
 <p>Enter an index with a fields array. You can include a name and partitioned flag. Mango derives the design document from the request. Submitting may update an existing index and normally requires database administrator access. Manage existing indexes in the <a href="../">classic interface</a>.</p>
 <label for="index-body">Index request JSON</label>
@@ -286,6 +304,7 @@
 </div>
 <p id="index-status" aria-live="polite"></p>
 <button type="button" id="checked-indexes" hidden>I reviewed the refreshed inventory</button>
+</div>
 </details>
 </div>
 <div id="activity-group" class="workspace-group" hidden>

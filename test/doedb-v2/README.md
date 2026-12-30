@@ -392,3 +392,11 @@ clear that recovery buffer. The tools bound input and output to 65,536 UTF-16
 code units; formatting also limits the walk to 4,096 values and 48 levels.
 Ordinary Save, Find and Explain keep their existing behavior and server checks.
 Run `python test/doedb-v2/draft_tools.py` on the standalone disposable fixture.
+
+### Prepare a strict Mango index choice
+
+Choose **Choose a strict index…** in the Mango editor or open **Mango indexes**. Opening reads the database-wide native inventory. Database and partition workspaces offer named JSON indexes for their own scope. A pair shared by multiple native index types is unavailable because Mango accepts only a design/name pair. In a partition, the inventory is read-only.
+
+Choose an index, preview the exact JSON, and explicitly replace the draft. The preview sets `use_index` and `allow_fallback: false` and removes an existing top-level bookmark after review. It preserves other options, including skip, nested fields, repeated selector members and number spellings. An empty editor starts with an empty selector and limit 20. Drafts are limited to 65,536 UTF-16 code units for this action. A partition draft needs a matching scope and a limit from 1 to 50. Ambiguous top-level keys are rejected.
+
+Find and Explain each require a separate action. For a comparison, keep the selector and other options the same, prepare each pin independently, and include `execution_stats: true` to see actual per-page counters on Find. A pin names an index at execution time. Definitions and data can change between requests. A missing or unusable strict pin can produce a native error. Run `python test/doedb-v2/index_pin.py` with the existing disposable fixture settings.
