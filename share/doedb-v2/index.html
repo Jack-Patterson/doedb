@@ -13,6 +13,7 @@
 <script defer src="users.js"></script>
 <script defer src="replication.js"></script>
 <script defer src="active-tasks.js"></script>
+<script defer src="node-settings.js"></script>
 <script defer src="databases.js"></script>
 <script defer src="maintenance.js"></script>
 <script defer src="index-pin.js"></script>
@@ -440,6 +441,17 @@
 </div>
 <button type="button" id="read-db" hidden>Check current database</button>
 </div>
+<details id="node-settings" hidden>
+<summary>Node configuration</summary>
+<p>Read one configured value from the node that handles the request. Other nodes may differ, and running processes may still use an earlier value.</p>
+<label for="node-key">Operational setting</label>
+<select id="node-key"></select>
+<button type="button" id="node-read">Read setting</button>
+<button type="button" id="node-cancel" hidden>Cancel read</button>
+<p id="node-status" role="status"></p>
+<dl id="node-result" hidden><dt id="node-path"></dt><dd id="node-value"></dd></dl>
+<p>Use classic for <a href="../#/_config">configuration and CORS changes</a> or <a href="../#/setup">server setup</a>.</p>
+</details>
 <template id="users-template">
 <details id="user-directory">
 <summary>Ordinary accounts</summary>
