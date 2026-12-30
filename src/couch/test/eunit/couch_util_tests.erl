@@ -316,3 +316,10 @@ url_strip_password_test() ->
         Cases
     ),
     ?assertEqual(undefined, couch_util:url_strip_password(undefined)).
+
+gunzip_multiple_members_test() ->
+    Red = zlib:gzip(<<"red">>),
+    Blue = zlib:gzip(<<"blue">>),
+    Data = <<Red/binary, Blue/binary>>,
+    ?assertEqual(<<"redblue">>, couch_util:gunzip_with_limit(Data, 7)),
+    ?assertExit({body_too_large, 7}, couch_util:gunzip_with_limit(Data, 6)).
