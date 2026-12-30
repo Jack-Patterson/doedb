@@ -342,3 +342,9 @@ body.account-covered > main {position:absolute;pointer-events:none}
 #design-body {border-top:1px solid var(--line);margin-top:.75rem}
 #design-body h3,#design-revision,#design-definition h4 {overflow-wrap:anywhere}
 #design-definition pre {margin-bottom:.6rem;max-height:20rem}
+
+#node-settings label {display:block;margin:.65rem 0 .25rem}
+#node-key {max-width:100%}
+#node-result {border-left:3px solid var(--accent);padding:.4rem .75rem;margin:.75rem 0}
+#node-path {font-family:ui-monospace,monospace;overflow-wrap:anywhere}
+#node-value {font-size:1.2rem;font-weight:650;margin:.2rem 0 0}
