@@ -192,3 +192,15 @@ body.account-covered > main {position:absolute;pointer-events:none}
 #user-directory label {display:block;margin:.6rem 0}
 #user-directory input {display:block;width:min(100%,26rem);box-sizing:border-box}
 #user-directory button {margin:.2rem .3rem .2rem 0}
+
+#replication-status {margin:1rem 0;padding:.75rem 1.1rem;border:1px solid var(--line);border-radius:.6rem;background:var(--panel)}
+#replication-status summary {cursor:pointer;font-weight:650;color:var(--accent)}
+#replication-status p {margin:.55rem 0}
+#replication-message:empty {margin:0}
+#replication-counts:not([hidden]) {display:flex;flex-wrap:wrap;gap:.8rem 2rem;margin-top:.8rem}
+#replication-counts h2 {font-size:.95rem}
+#replication-counts dl {display:flex;flex-wrap:wrap;gap:.4rem;margin:.25rem 0 0}
+#replication-counts dl div {padding:.35rem .65rem;background:var(--code);border:1px solid var(--line);border-radius:.35rem}
+#replication-counts dt {font-size:.85rem;color:var(--muted)}
+#replication-counts dd {margin:0;font-size:1.15rem;font-weight:650;font-variant-numeric:tabular-nums}
+#replication-counts p {flex-basis:100%;margin:0}

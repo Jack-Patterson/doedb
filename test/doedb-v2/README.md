@@ -12,7 +12,7 @@ The existing /_utils/ entry serves Fauxton. DoeDB pins v1.3.6 in rebar.config.sc
 | Mango selectors, index creation and find | documents/routes-mango.js | Run and explain Mango queries in accessible databases. Inspect native indexes and create a JSON index. Use classic for other index management. |
 | Search index creation, editing and search queries | search | Classic |
 | Database security roles, members and administrators | permissions | Inspect native administrator and member lists and the raw object. Change permissions in classic. |
-| Replication form, jobs and status | replication | Classic |
+| Replication form, jobs and status | replication | Server administrator summary of scheduled jobs and sampled local states. Classic provides individual records, creation and cancellation. |
 | Active task list and task details | activetasks | Classic |
 | Single-node and cluster setup | setup | Classic |
 | Membership, per-node configuration and CORS | cluster, config, cors | Classic |
@@ -24,7 +24,7 @@ The existing /_utils/ entry serves Fauxton. DoeDB pins v1.3.6 in rebar.config.sc
 
 1. Account and database permission management. V2 supports database permission inspection. Server administrators can list and create ordinary accounts on supported standalone installations. Editing database security, changing existing roles and changing passwords remain gaps.
 2. Document and query workflows. V2 covers ordinary document CRUD, Mango find/explain, JSON index creation, partition browsing and named views in either scope. V2 compares reported revision bodies and attachment stubs. Use classic for conflict resolution, custom reducers and broader design-document editing.
-3. Server operations. Replication jobs, active tasks, view cleanup, cluster setup/configuration and CORS remain classic workflows.
+3. Server operations. Individual replication jobs, active tasks, view cleanup, cluster setup/configuration and CORS remain classic workflows.
 
 ## Database maintenance
 
@@ -276,3 +276,11 @@ Run `python test/doedb-v2/users.py` with the disposable release and standalone r
 On this fork, a listener configured with the proxy authentication handler returns generic 404 for database and document capability reports, including for cookie and Basic callers on that listener. A verified member can still open a known database and submit ordinary document changes. V2 displays the unavailable hint and the native endpoint decides each request. The ordinary-account directory supports cookie and Basic administrators only.
 
 Run `python test/doedb-v2/proxy.py` on a dedicated loopback release with cookie, signed proxy and default handlers in that order, administrator-only database catalog, and the existing test administrator environment. Supply a synthetic nonadministrator name, application role and valid disposable proxy token via `DOE_TEST_PROXY_USER`, `DOE_TEST_PROXY_ROLE` and `DOE_TEST_PROXY_TOKEN`. Use a separately provisioned disposable administrator identity and token in `DOE_TEST_PROXY_ADMIN_USER` and `DOE_TEST_PROXY_ADMIN_TOKEN`. Use only test credentials supplied by the trusted fixture. The harness requires an explicit signed configuration under `chttpd_auth` and checks the session with a malformed token for each identity before testing writes. The signed administrator can expand the ordinary-account panel to see its unsupported-profile message. Its directory data and controls stay unavailable. This regression checks capability 404s with Basic and signed proxy requests. Cookie CRUD remains covered by the standard profile suite. The harness verifies that the member cannot create the database and that the signed administrator can. It sends fixture identities only to the loopback origin and refuses redirects. With the resulting private one-shard database, it tests permission inspection and document CRUD, then revokes and restores membership and cleans up the database. It does not require a real proxy or a local user document for the external identity. Keep the standard security and CRUD suites on the cookie/Basic listener to exercise their positive capability assertions.
+
+## Replication status
+
+On the landing page a named server administrator can expand **Replication status** and choose **Refresh status**. The scheduler count uses GET `/_scheduler/jobs?limit=0`: its total covers responding nodes, and its job page is empty. Running, pending and crashed counts come from the local node’s replicator job gauges. The two reads are separate snapshots. A refresh requests an empty job page, although this native scheduler still collects and sorts jobs on the server to calculate its total. V2 does not poll. An unknown gauge stays unknown, and an empty scheduler does not establish that earlier replications succeeded.
+
+This fork requires native server administration for the scheduler routes. Owning a replication or having database read access does not grant access to them. Scheduler document and job rows contain endpoints and diagnostics and the native list handlers do not implement a safe field projection. V2 therefore requests zero job rows and offers no row paging. Classic remains available for individual jobs. No replication documents, endpoints, histories or credentials are needed for this summary.
+
+Run `python test/doedb-v2/replication.py` against an isolated loopback release with the standard test administrator, ordinary member, disposable `_replicator` database and Chromium environment.
