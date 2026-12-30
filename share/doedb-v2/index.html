@@ -86,10 +86,10 @@
 <p id="export-status" role="status"></p>
 </details>
 <details id="bulk-create" hidden>
-<summary>Create or replace a batch of documents</summary>
+<summary>Batch document actions</summary>
 <p id="bulk-scope"></p>
 <label for="bulk-mode">Batch operation</label>
-<select id="bulk-mode"><option value="create">Create new documents</option><option value="replace">Replace existing revisions</option></select>
+<select id="bulk-mode"><option value="create">Create new documents</option><option value="replace">Replace existing revisions</option><option value="delete">Delete existing revisions</option></select>
 <label for="bulk-input">JSON array of 1–10 documents</label>
 <textarea id="bulk-input" rows="6" spellcheck="false" autocomplete="off" aria-describedby="bulk-help"></textarea>
 <p id="bulk-help">Each document needs a unique, explicit _id. Maximum 256 KiB. Revision, attachment and other reserved fields are unavailable.</p>
@@ -98,6 +98,7 @@
 <ol id="bulk-rows" aria-label="Batch document IDs and results"></ol>
 <div id="bulk-decision" hidden>
 <p id="bulk-warning">One request can create some documents and reject others. An existing live ID causes a conflict. A deleted ID can be reused. Review every ID before submitting.</p>
+<label id="bulk-consent-label" hidden><input id="bulk-consent" type="checkbox" autocomplete="off"> I confirm deletion of the revisions listed above.</label>
 <button id="bulk-back" type="button">Back to draft</button>
 <button id="bulk-submit" type="button">Create reviewed documents</button>
 </div>

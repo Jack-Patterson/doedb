@@ -10,16 +10,17 @@ function batchIds(ids) {
     ids.every(batchId) && new Set(ids).size === ids.length;
 }
 
-function reviewBatch(text, replacing) {
+function reviewBatch(text, operation) {
+  if (!["create", "replace", "delete"].includes(operation)) throw new Error();
   if (text.length > 262144 || new TextEncoder().encode(text).length > 262144) throw new Error();
   const docs = parseDocumentPage(text);
   if (!Array.isArray(docs) || !docs.length || docs.length > 10) throw new Error();
   const revisions = [];
   const ids = docs.map(doc => {
-    const metadata = protocolFields(doc, name => name.startsWith("_") || ["new_edits", "all_or_nothing"].includes(name));
-    if (Object.keys(metadata).length !== (replacing ? 2 : 1) || typeof metadata._id !== "string" || !metadata._id.startsWith("s"))
+    const metadata = protocolFields(doc, name => operation === "delete" || name.startsWith("_") || ["new_edits", "all_or_nothing"].includes(name));
+    if (Object.keys(metadata).length !== (operation === "create" ? 1 : 2) || typeof metadata._id !== "string" || !metadata._id.startsWith("s"))
       throw new Error();
-    if (replacing) {
+    if (operation !== "create") {
       const rev = metadata._rev;
       if (typeof rev !== "string" || !rev.startsWith("s") || !nativeRevision(rev.slice(1)) ||
           revisionPosition(rev.slice(1)) < 1n || rev.endsWith("-")) throw new Error();
@@ -28,10 +29,10 @@ function reviewBatch(text, replacing) {
     return metadata._id.slice(1);
   });
   if (!batchIds(ids)) throw new Error();
-  return {ids, revisions, after: replacing ? docs.map(doc => formatDocument(doc, 0)) : null};
+  return {operation, ids, revisions, after: operation === "replace" ? docs.map(doc => formatDocument(doc, 0)) : null};
 }
 
-function batchOutcomes(response, ids, revisions) {
+function batchOutcomes(response, {operation, ids, revisions}) {
   if (!Array.isArray(response) || response.length !== ids.length) throw new Error();
   const labels = {conflict: "Conflict · no change", forbidden: "Rejected · forbidden",
     unauthorized: "Rejected · unauthorized", bad_request: "Rejected · invalid document"};
@@ -40,7 +41,8 @@ function batchOutcomes(response, ids, revisions) {
     if (row.ok === true) {
       verifyRevisionAck(row, ids[i], revisions[i]);
       if (row.rev.endsWith("-")) throw new Error();
-      return (revisions.length ? "Updated · " : "Created · ") + row.rev;
+      const action = {create: "Created", replace: "Updated", delete: "Tombstone recorded"};
+      return action[operation] + " · " + row.rev;
     }
     if (typeof row.error !== "string" || !Object.hasOwn(labels, row.error) || typeof row.reason !== "string") throw new Error();
     return labels[row.error];
@@ -94,6 +96,13 @@ function enableBulkCreate(caller, verifyRoles) {
   let active, reviewed, observed;
 
   function describeMode() {
+    el("consent-label").hidden = mode.value !== "delete";
+    if (mode.value === "delete") {
+      el("help").textContent = 'Enter an array containing only _id and _rev for each live revision, up to 256 KiB. Review shows their current bodies.';
+      el("warning").textContent = "Each confirmed deletion records a tombstone for the reviewed revision. Some may succeed while others fail. A competing live leaf can still be visible after a successful deletion.";
+      el("submit").textContent = "Delete reviewed revisions";
+      return;
+    }
     const replacing = mode.value === "replace";
     el("help").textContent = replacing ?
       "Each replacement needs its existing _id and exact _rev. Maximum 256 KiB. Documents with attachments, conflicts or other reserved metadata are unavailable." :
@@ -106,7 +115,9 @@ function enableBulkCreate(caller, verifyRoles) {
   function showComparisons(batch, before) {
     show(batch.ids, batch.revisions);
     for (const [i, row] of [...rows.children].entries()) {
-      for (const [heading, wire] of [["Current body", before[i]], ["Proposed replacement", batch.after[i]]]) {
+      const bodies = [["Current body", before[i]]];
+      if (batch.after) bodies.push(["Proposed replacement", batch.after[i]]);
+      for (const [heading, wire] of bodies) {
         const label = document.createElement("strong"), body = document.createElement("pre");
         label.textContent = heading;
         body.textContent = wire;
@@ -141,12 +152,15 @@ function enableBulkCreate(caller, verifyRoles) {
     el("observe").hidden = pending === null;
     el("ack").hidden = pending === null || !observed;
     for (const id of ["review", "submit", "back", "observe", "ack"]) el(id).disabled = !!active;
+    el("consent").disabled = !!active;
+    if (mode.value === "delete" && !el("consent").checked) el("submit").disabled = true;
     status.textContent = message || (pending !== null ?
       "An earlier submission needs review. Read the current state of its IDs before submitting another batch." : "");
   }
   function reset(clearDraft = false) {
     active?.abort();
     active = reviewed = observed = null;
+    el("consent").checked = false;
     rows.replaceChildren();
     if (clearDraft) input.value = "";
     state();
@@ -162,6 +176,7 @@ function enableBulkCreate(caller, verifyRoles) {
     }
   });
   describeMode();
+  el("consent").onchange = () => { if (reviewed && !active) el("submit").disabled = !el("consent").checked; };
   mode.onchange = () => { reset(); describeMode(); };
   panel.hidden = false;
   el("scope").textContent = "Database · " + db + " · Database-wide";
@@ -229,22 +244,23 @@ function enableBulkCreate(caller, verifyRoles) {
     if (active) return;
     reset();
     const text = input.value;
-    const replacing = mode.value === "replace";
+    const operation = mode.value;
     let batch;
-    try { batch = reviewBatch(text, replacing); }
+    try { batch = reviewBatch(text, operation); }
     catch {
+      if (operation === "delete") { state("Enter 1–10 distinct ordinary targets, each containing only _id and its exact _rev, within 256 KiB."); return; }
       state("Enter 1–10 ordinary objects with distinct valid IDs (up to 512 UTF-8 bytes each), " +
-        (replacing ? "each with its exact _rev and no other reserved fields" : "no reserved fields") + ", within 256 KiB.");
+        (operation === "replace" ? "each with its exact _rev and no other reserved fields" : "no reserved fields") + ", within 256 KiB.");
       return;
     }
     return run(async request => {
       if (sessionStorage.getItem(receipt) !== null) throw new Error();
       if (!await admitted(batch.ids, request)) return "Ordinary document submission is unconfirmed for these targets. No batch was sent.";
-      const before = replacing ? await batchWinners(root, batch, request) : null;
-      if (replacing && !before) return "Review unavailable. Check current revisions, conflicts, attachments and reserved fields. No batch was sent.";
-      if (text !== input.value || replacing !== (mode.value === "replace")) throw new Error();
+      const before = operation === "create" ? null : await batchWinners(root, batch, request);
+      if (operation !== "create" && !before) return "Review unavailable. Check current revisions, conflicts, attachments and reserved fields. No batch was sent.";
+      if (text !== input.value || operation !== mode.value) throw new Error();
       reviewed = {text, batch, before};
-      if (replacing) showComparisons(batch, before);
+      if (before) showComparisons(batch, before);
       else show(batch.ids);
       return "Review " + batch.ids.length + " document IDs for database “" + db + "”.";
     });
@@ -252,9 +268,11 @@ function enableBulkCreate(caller, verifyRoles) {
   el("submit").onclick = () => {
     if (!reviewed || active) return;
     const {text, batch, before} = reviewed;
-    const {ids, revisions} = batch;
+    const {ids, revisions, operation} = batch;
+    if (operation === "delete" && !el("consent").checked) return;
     const marker = JSON.stringify(ids);
-    const unchanged = () => text === input.value && Boolean(before) === (mode.value === "replace") && sessionStorage.getItem(receipt) === null;
+    const unchanged = () => text === input.value && operation === mode.value &&
+      (operation !== "delete" || el("consent").checked) && sessionStorage.getItem(receipt) === null;
     return run(async request => {
       reviewed = null;
       rows.replaceChildren();
@@ -264,15 +282,19 @@ function enableBulkCreate(caller, verifyRoles) {
         const current = await batchWinners(root, batch, request);
         if (!current || current.some((wire, i) => wire !== before[i])) return "A current body or revision changed or is unavailable. Review again. No batch was sent.";
       }
-      const {response, value} = await request(root + "/_bulk_docs", {method: "POST", body: '{"docs":' + text + '}'}, () => {
+      const body = operation === "delete" ?
+        JSON.stringify({docs: ids.map((id, i) => ({_id: id, _rev: revisions[i], _deleted: true}))}) :
+        '{"docs":' + text + '}';
+      const {response, value} = await request(root + "/_bulk_docs", {method: "POST", body}, () => {
         if (!unchanged()) throw new Error();
         sessionStorage.setItem(receipt, marker);
       });
       if (response.status !== 201) return "Submission outcome unconfirmed (HTTP " + response.status + "). Check the reviewed IDs.";
-      const labels = batchOutcomes(value, ids, revisions);
+      const labels = batchOutcomes(value, batch);
       if (sessionStorage.getItem(receipt) !== marker) throw new Error();
       sessionStorage.removeItem(receipt);
       show(ids, labels);
+      if (operation === "delete") return "Server outcomes for each reviewed revision. A recorded tombstone can leave a competing revision live.";
       return "Server outcomes for this batch. A new submission requires a new review.";
     });
   };
