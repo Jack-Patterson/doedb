@@ -125,7 +125,7 @@ def exercise(browser, fixture):
         expect(status).to_contain_text("Could not read the view response.")
         expect(result).to_be_empty()
     for rows in [[{"key": 1, "value": 2}], [{"id": "", "key": 1, "value": 2}],
-                 [{"id": "a", "key": 1}], [{"id": "a", "key": 1, "value": 2}] * 51]:
+                 [{"id": "a", "key": 1}], [{"id": "a", "key": 1, "value": 2}] * 52]:
         page.route(view_url + "?*", lambda r: r.fulfill(json={"rows": rows}), times=1)
         run(page)
         expect(status).to_contain_text("Could not read the view response.")
@@ -139,8 +139,9 @@ def exercise(browser, fixture):
     )
     capped = run(page)
     expect(result.locator("li")).to_have_count(50)
-    expect(status).to_contain_text("More rows may match.")
-    assert len(capped.json()["rows"]) == 50
+    expect(status).to_have_text("Page 1 · 50 rows shown.")
+    expect(page.locator("#next-view-page")).to_be_enabled()
+    assert len(capped.json()["rows"]) == 51
     key.fill(' [ "north#&+", 7 ] ')
     match = run(page)
     assert parse_qs(urlsplit(match.url).query)["key"] == [key.input_value()]

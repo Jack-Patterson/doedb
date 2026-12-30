@@ -180,11 +180,16 @@
 </div>
 <label><input type="checkbox" id="view-include-end" checked disabled> Include the end key</label>
 </div>
+<p id="view-page-help">Each live page shows up to 50 rows. Document or view changes can move, repeat or skip rows. Larger offsets cost more to read. Run view starts again at the first page.</p>
 <button id="run-view" type="button">Run view</button>
 <button id="edit-selected-view" type="button" hidden>Manage selected view</button>
 </div>
 <button id="cancel-view" type="button" hidden>Cancel read</button>
 <p id="view-status" aria-live="polite"></p>
+<div id="view-pages" role="group" aria-label="View result pages" aria-describedby="view-page-help" hidden>
+<button id="previous-view-page" type="button">Previous page</button>
+<button id="next-view-page" type="button">Next page</button>
+</div>
 <div id="view-results"></div>
 <details id="ve-panel" hidden>
 <summary>Manage a named view</summary>

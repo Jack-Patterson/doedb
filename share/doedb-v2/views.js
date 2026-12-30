@@ -16,6 +16,9 @@ function enableViews(verifyRoles) {
   const root = "../../" + encodeURIComponent(db) + "/";
   const designLimit = 30;
   const rowLimit = 50;
+  const maxOffset = 950;
+  const pages = get("view-pages"), previous = get("previous-view-page"), next = get("next-view-page");
+  let page;
   let choices = [];
   let nextId;
   let pending;
@@ -38,9 +41,18 @@ function enableViews(verifyRoles) {
       else button.removeAttribute("aria-disabled");
     }
   }
+  function updatePages() {
+    const visible = page && (page.offset > 0 || page.more);
+    if (!visible && pages.contains(document.activeElement)) get("run-view").focus();
+    pages.hidden = !visible;
+    previous.setAttribute("aria-disabled", String(!!pending || !page || page.offset === 0));
+    next.setAttribute("aria-disabled", String(!!pending || !page?.more || page.offset >= maxOffset));
+  }
   function clearResult() {
     pending?.abort();
     pending = null;
+    page = null;
+    updatePages();
     setBusy(false);
     status.textContent = "";
     output.replaceChildren();
@@ -93,19 +105,20 @@ function enableViews(verifyRoles) {
     status.textContent = choices.length ? choices.length + (choices.length === 1 ? " named view" : " named views") + " on this page." : "No named views on this page.";
     if (nextId) status.textContent += " More design documents are available.";
   }
-  function renderRows(wire, reduce) {
+  function renderRows(wire, reduce, total, offset) {
     const rows = responseRows(wire);
-    if (rows.length > rowLimit) throw new Error();
+    if (rows.length > (total ? 1 : rowLimit + 1)) throw new Error();
     let errors = 0;
     const list = document.createElement("ol");
-    for (const row of rows) {
+    list.start = offset + 1;
+    for (const [index, row] of rows.entries()) {
       const item = document.createElement("li");
       const fields = protocolFields(row);
       if (fields.key === undefined) throw new Error();
       if (fields.error !== undefined) {
         if (fields.value !== undefined || fields.id !== undefined || typeof fields.error !== "string" ||
             !fields.error.startsWith("s") || fields.error.length < 2) throw new Error();
-        errors++;
+        if (index < rowLimit) errors++;
       } else {
         if (fields.value === undefined || (reduce && fields.id !== undefined)) throw new Error();
         if (!reduce) {
@@ -114,6 +127,7 @@ function enableViews(verifyRoles) {
           item.append(link(id, route({db, doc: id})));
         }
       }
+      if (index === rowLimit) continue; // Validate the lookahead before offering navigation.
       const pre = document.createElement("pre");
       pre.tabIndex = 0;
       pre.textContent = formatDocument(row);
@@ -122,20 +136,25 @@ function enableViews(verifyRoles) {
     }
     const raw = document.createElement("details");
     const summary = document.createElement("summary");
-    summary.textContent = "Raw view response";
+    summary.textContent = rows.length > rowLimit ? "Raw view response (includes one lookahead row)" : "Raw view response";
     const pre = document.createElement("pre");
     pre.tabIndex = 0;
     pre.textContent = wire;
     raw.append(summary, pre);
     output.append(list, raw);
-    status.textContent = rows.length + (rows.length === 1 ? " row returned." : " rows returned.");
+    const count = Math.min(rows.length, rowLimit);
+    const moreRows = rows.length > rowLimit;
+    status.textContent = count + (count === 1 ? " row returned." : " rows returned.");
+    if (!total && (offset || moreRows)) status.textContent = "Page " + (1 + offset / rowLimit) + " · " + count + " rows shown.";
     if (errors) status.textContent += " Server-reported row errors: " + errors + ".";
-    if (rows.length === rowLimit) status.textContent += " Display limit reached. More rows may match. Use a key or range to narrow the result.";
+    if (moreRows && offset === maxOffset) status.textContent += " The 1,000-row browsing limit is reached. Narrow the key range to continue.";
+    return moreRows;
   }
-  async function loadView(path, params, discover) {
+  async function loadView(path, params, discover, offset = 0) {
     if (pending) return;
     const controller = new AbortController();
     pending = controller;
+    updatePages();
     setBusy(true);
     output.replaceChildren();
     status.textContent = discover ? "Reading design documents…" : "Reading view rows…";
@@ -147,20 +166,32 @@ function enableViews(verifyRoles) {
     };
     try {
       const url = new URL(discover ? root + path : queryPath(path), location.href);
-      url.search = params.toString();
+      const query = new URLSearchParams(params);
+      const reduce = query.get("reduce") === "true";
+      const total = reduce && !query.has("group");
+      if (!discover) {
+        query.set("limit", String(total ? 1 : rowLimit + 1));
+        if (!total) query.set("skip", String(offset));
+      }
+      url.search = query.toString();
       const {response, wire} = await queryResponse(url, {mode: "same-origin", credentials: "same-origin", redirect: "error",
         headers: {Accept: "application/json"}, cache: "no-store", signal: controller.signal}, verifyRoles);
-      if (pending !== controller || controller.signal.aborted || !workspaceCurrent()) return;
+      if (pending !== controller || controller.signal.aborted || !workspaceCurrent() || !panel.open || document.hidden) return;
       if ([401, 403].includes(response.status)) {
         clearChoices();
         resetKeys();
         status.textContent = "This session cannot " + (discover ? "discover" : "run") + " views here (HTTP " + response.status + ").";
       } else if (!response.ok) {
+        page = null;
         showQueryError(status, output, response.status, wire);
       } else if (discover) discovered(wire, params.has("startkey") ? JSON.parse(params.get("startkey")) : null);
-      else renderRows(wire, params.get("reduce") === "true");
+      else {
+        const more = renderRows(wire, reduce, total, offset);
+        page = total ? null : {path, params: params.toString(), offset, more};
+      }
     } catch {
       if (pending === controller) {
+        page = null;
         if (discover) clearChoices();
         status.textContent = "Could not read the view response. Try again.";
       }
@@ -168,9 +199,18 @@ function enableViews(verifyRoles) {
       if (pending === controller) {
         pending = null;
         setBusy(false);
+        updatePages();
       }
     }
   }
+  function movePage(step) {
+    if (!page || pending || (step > 0 && !page.more)) return;
+    const offset = page.offset + step * rowLimit;
+    if (offset >= 0 && offset <= maxOffset) loadView(page.path, page.params, false, offset);
+  }
+  previous.onclick = () => movePage(-1);
+  next.onclick = () => movePage(1);
+
   function discover(start) {
     if (pending) return;
     clearChoices();
@@ -202,7 +242,7 @@ function enableViews(verifyRoles) {
     const choice = choices[picker.selectedIndex];
     if (!choice || pending) return;
     clearResult();
-    const params = new URLSearchParams({limit: String(rowLimit), reduce: String(mode.value !== "map")});
+    const params = new URLSearchParams({reduce: String(mode.value !== "map")});
     if (mode.value === "group") params.set("group", "true");
     const range = filter.value === "range";
     if (direction.value === "desc") params.set("descending", "true");

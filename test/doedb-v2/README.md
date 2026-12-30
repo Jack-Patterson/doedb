@@ -177,12 +177,16 @@ Leave the key blank to read all keys within the row limit, or enter an exact JSO
 key, including `null`. Choose **Key range** to supply either or both JSON bounds.
 Ascending traverses lower to higher keys. For descending, enter the higher start
 and lower end. **Include the end key** controls all emissions at that key.
-V2 validates JSON locally and sends each active key as typed. Each explicit GET requests at
-most 50 rows. If 50 rows arrive, more may match. Duplicate emissions remain
-separate, and **Raw view response** shows the returned JSON text. A reducer applies
-to matching emissions. The row limit bounds the displayed result, not the cost of
-building an index or computing a reduction. There is no row continuation or
-document-ID tie breaker. Editing a bound or choosing **Cancel read** discards the
+V2 validates JSON locally and sends each active key as typed. Each map or grouped page uses an explicit GET with a native offset and a limit of 51.
+V2 validates every row, shows the first 50, and offers the next page when the server
+returns a lookahead row. **Raw view response** includes that extra row when present.
+Previous and next pages reuse the submitted key text, direction, view and scope.
+**Run view** restarts at offset zero. Changes to documents or the index between reads
+can cause omissions or repeats. Duplicate emissions remain separate. Native skip
+can scan preceding rows. V2 caps the offset at 950 (20 pages), and a narrower
+key range can be run separately. A total reduction requests one row. Returned row
+counts do not measure index construction cost or give a total match count.
+Editing a bound or choosing **Cancel read** discards the
 pending browser response. Native authorization applies to each read; a subsequent
 denial clears results and filters. V2 checks caller and session roles before and
 after reads. Database membership can change independently between requests.
@@ -198,7 +202,8 @@ Review the destination, revision, scope, map and reduce before confirming. The s
 Run `python test/doedb-v2/views.py` with the same disposable credentials and
 screenshot directory as the Mango suite. Set `DOE_TEST_ADDITIONAL_READER=1`
 on a standalone node to include its document-only reader grant. Run
-`python test/doedb-v2/view_ranges.py` for two-shard range and cancellation coverage.
+`python test/doedb-v2/view_ranges.py` for two-shard range and cancellation coverage and
+`python test/doedb-v2/view_pages.py` for native live offset pages and the lookahead.
 
 ## Mango indexes
 
@@ -260,7 +265,7 @@ From a document list, open **Database details**. When the server reports a parti
 
 The partition workspace reads the native partition metadata and up to 30 document IDs per page, with one lookahead ID for continuation. A valid unused partition returns an empty page. The scoped document and field inspector preserve the partition and list cursor on return. Revision comparisons use the native document endpoint for the selected complete ID. Editing and attachment operations remain in the database-wide workspace.
 
-Mango Find, Explain and named-view execution use only the selected partition endpoint. Include an explicit integer limit from 1 to 50 for Find. Each query keeps the original JSON text and existing bookmark rules. Named-view discovery reads design definitions at database scope and skips explicitly global views. Scoped execution preserves duplicate rows and has a 50-row limit. Partition and revision reads recheck the signed-in account. If a check fails after the workspace opens, V2 clears the snapshot and cancels pending reads. Hiding the page also clears it. If the initial session check fails, sign in on the same URL or reload to try again. An additional document-reader grant does not authorize partition navigation.
+Mango Find, Explain and named-view execution use only the selected partition endpoint. Include an explicit integer limit from 1 to 50 for Find. Each query keeps the original JSON text and existing bookmark rules. Named-view discovery reads design definitions at database scope and skips explicitly global views. Scoped execution preserves duplicate rows and displays up to 50 rows per page. Partition and revision reads recheck the signed-in account. If a check fails after the workspace opens, V2 clears the snapshot and cancels pending reads. Hiding the page also clears it. If the initial session check fails, sign in on the same URL or reload to try again. An additional document-reader grant does not authorize partition navigation.
 
 Run `python test/doedb-v2/partitions.py` with the release, credentials and screenshot environment used by the revisions suite.
 
