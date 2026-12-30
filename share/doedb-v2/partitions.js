@@ -138,7 +138,13 @@ async function loadPartition(caller) {
     const record = selectedDocument(await readScope(path + selection), doc);
     if (!record) { detailStatus.textContent = "Document not found in this partition."; return; }
     inspectDocument(record);
-    if (caller) suspendPartitionRevisions = enableRevisions(record);
+    if (caller) {
+      suspendPartitionRevisions = enableRevisions(record);
+      if (editableId(doc) && !db.startsWith("_")) {
+        scope.append(link("Open this document in the database workspace for copy options",
+          "?" + new URLSearchParams({db, doc})));
+      }
+    }
   } catch (error) {
     if (partitionClosed) return;
     if (error.status === 401 || error.status === 403) {

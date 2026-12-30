@@ -468,6 +468,7 @@ async function load(caller, sessionError, generation, report) {
       if (!receipt.hidden) receipt.append(" The current live revision is shown in the inspector.");
       if (caller && !db.startsWith("_") && editableId(doc)) {
         enableExistingDocument(record, caller);
+        enableDocumentCopy(record, caller, report.roles);
         enableAttachments(record, caller);
         enableRevisions(record);
       }
