@@ -227,8 +227,9 @@ def check_expired_session(browser, fixture):
     page.locator("#document-id").fill("expired")
     context.clear_cookies()
     page.locator("#save-document").click()
-    expect(page.locator("#editor-message")).to_contain_text("No change was sent")
-    expect(page.locator("#save-document")).to_be_disabled()
+    expect(page.locator("#account-status")).to_contain_text("No change was sent")
+    expect(page.locator("#document-editor")).to_be_hidden()
+    expect(page.locator("#account-recovery textarea")).to_have_count(0)
     assert page.request.put(db_url + "/expired", data={"sample": "native expired create"}).status == 401
     assert fixture.get(db_url + "/expired").status == 404
     context.close()

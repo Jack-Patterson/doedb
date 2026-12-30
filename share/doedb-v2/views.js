@@ -155,7 +155,7 @@ function enableViews() {
     loadView("_design/" + encodeURIComponent(choice.name) + "/_view/" + encodeURIComponent(choice.view), params, false);
   };
   panel.addEventListener("toggle", () => { if (!panel.open) clearChoices(); });
-  window.addEventListener("pagehide", () => {
+  onWorkspaceExit(() => {
     clearChoices();
     key.value = "";
     panel.open = false;

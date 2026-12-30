@@ -207,7 +207,7 @@ def exercise(fixture, browser):
     review.press("Enter")
     page.locator("#create-index").press("Enter")
     page.wait_for_function("window.upstreamSaved")
-    assert page.evaluate("sessionStorage.getItem('doedb.v2.index-pending:' + db)") == "1"
+    assert page.evaluate("sessionStorage.getItem('doedb.v2.index:' + JSON.stringify([workspaceCaller, db]))") == "1"
     page.reload()
     held.pop().abort()
     page.unroute(endpoint, hold_ack)

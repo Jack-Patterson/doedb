@@ -42,19 +42,11 @@ function enableAttachments(record, caller) {
     field("reload").hidden = false;
   }
   field("reload").onclick = () => location.reload();
-  async function verify(controller) {
-    if (await sessionName(controller) !== caller || active !== controller || !panel.open || document.hidden)
-      throw new Error("Session changed. Reload to check current access.");
-  }
-  async function request(url, controller, options = {}) {
-    return fetch(url, {mode: "same-origin", credentials: "same-origin", cache: "no-store",
-      redirect: "error", signal: controller.signal, ...options});
-  }
   async function fresh(controller) {
-    const response = await request(documentUrl, controller, {headers: {Accept: "application/json"}});
+    const {response, value} = await workspaceRequest(documentUrl, {headers: {Accept: "application/json"}, signal: controller.signal});
     if (response.status !== 200) throw new Error("Document read returned HTTP " + response.status + ".");
-    const body = parseDocumentPage(await response.text());
-    await verify(controller);
+    const body = parseDocumentPage(value);
+    if (active !== controller || !panel.open) throw new Error("Read canceled.");
     if (firstMember(body, "_id") !== "s" + doc) throw new Error("Unexpected document response.");
     return body;
   }
@@ -72,8 +64,8 @@ function enableAttachments(record, caller) {
       if (active === controller) reloadRequired(err.message + " Reload and review the server revision.");
     } finally {
       clearTimeout(timer);
-      if (active === controller) active = null;
-      if (!active) {
+      if (active === controller) {
+        active = null;
         field("controls").disabled = Boolean(proposal);
         field("confirm").disabled = field("cancel").disabled = field("ack").disabled = false;
       }
@@ -106,7 +98,7 @@ function enableAttachments(record, caller) {
     if (panel.open && !document.hidden) run(inspect);
   };
   function suspend() { panel.open = false; reset(); }
-  window.addEventListener("pagehide", suspend);
+  onWorkspaceExit(suspend);
   window.addEventListener("pageshow", event => { if (event.persisted) suspend(); });
   document.addEventListener("visibilitychange", () => { if (document.hidden) suspend(); });
   picker.onchange = file.onchange = refreshControls;
@@ -121,7 +113,17 @@ function enableAttachments(record, caller) {
     const name = picker.value;
     if (!selected() || !safeName(name)) return;
     if (!sameRevision(await fresh(controller))) throw new Error("The document revision changed.");
-    const response = await request(endpoint(name), controller);
+    const {value: chunks} = await workspaceRequest(endpoint(name), {signal: controller.signal}, boundedDownload);
+    if (active !== controller) return;
+    const url = URL.createObjectURL(new Blob(chunks, {type: "application/octet-stream"}));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = name.replace(/[\\/]/g, "_");
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+    status.textContent = "Download started.";
+  });
+  async function boundedDownload(response) {
     if (response.status !== 200) throw new Error("Download returned HTTP " + response.status + ".");
     const reader = response.body.getReader(), chunks = [];
     let bytes = 0;
@@ -132,15 +134,8 @@ function enableAttachments(record, caller) {
       if (bytes > limit) { await reader.cancel(); throw new Error("Download exceeds 8 MiB."); }
       chunks.push(value);
     }
-    await verify(controller);
-    const url = URL.createObjectURL(new Blob(chunks, {type: "application/octet-stream"}));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = name.replace(/[\\/]/g, "_");
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 30000);
-    status.textContent = "Download started.";
-  });
+    return chunks;
+  }
   function review(operation) {
     if (active || proposal || field("data").hidden) return;
     if (sessionStorage.getItem(receipt) !== null) {
@@ -171,19 +166,20 @@ function enableAttachments(record, caller) {
     if (!proposal || sessionStorage.getItem(receipt) !== null) return;
     const {operation, source, name} = proposal;
     if (!sameRevision(await fresh(controller))) throw new Error("The document revision changed. Nothing sent.");
-    sessionStorage.setItem(receipt, JSON.stringify({operation, name, revision}));
     const deleting = operation === "Remove";
     status.textContent = "Sending attachment change…";
     try {
-      const response = await request(endpoint(name), controller, deleting ? {method: "DELETE"} :
-        {method: "PUT", body: source, headers: {"Content-Type": source.type || "application/octet-stream"}});
+      const options = deleting ? {method: "DELETE"} :
+        {method: "PUT", body: source, headers: {"Content-Type": source.type || "application/octet-stream"}};
+      const {response, value} = await workspaceRequest(endpoint(name), {...options, signal: controller.signal},
+        undefined, () => sessionStorage.setItem(receipt, JSON.stringify({operation, name, revision})));
       if (active !== controller) return;
       if ([400, 401, 403, 404, 409, 413, 415].includes(response.status)) {
         reloadRequired("Server returned HTTP " + response.status + ". Reload and review the document.");
         return;
       }
       if (![200, 201].includes(response.status)) throw new Error();
-      const ack = await response.json();
+      const ack = JSON.parse(value);
       if (ack.ok !== true || ack.id !== doc || typeof ack.rev !== "string" || ack.rev === revision) throw new Error();
       const current = await fresh(controller);
       if (firstMember(current, "_rev") !== "s" + ack.rev) throw new Error();

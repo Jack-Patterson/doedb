@@ -4,7 +4,7 @@ The existing /_utils/ entry serves Fauxton. DoeDB pins v1.3.6 in rebar.config.sc
 
 | Classic feature | Source under app/addons | V2 coverage |
 | --- | --- | --- |
-| Session login, logout, admin creation and password changes | auth | In-place cookie sign-in preserves the database, page, document and field URL. Classic sign-in is also available. |
+| Session login, logout, admin creation and password changes | auth | In-place cookie sign-in, current identity/roles, authentication method and verified cookie sign-out with return to the same workspace URL. |
 | Database directory, paging, jump by name, metadata, create, delete and partitioned databases | databases | Server directory, key-based paging, known-name open, on-demand type and document count, and confirmed ordinary or partitioned database creation. Use classic for deletion and maintenance. |
 | Document lists, global and partition navigation, JSON editor, create, copy, delete, attachment handling and revision browser | documents | Global and named-partition lists, paging, exact JSON/field inspection, create, revision-checked edit and confirmed delete, and revision-scoped attachment inspection, download and changes on ordinary documents |
 | Changes feed and design document metadata | documents/routes-documents.js | Classic |
@@ -22,7 +22,7 @@ The existing /_utils/ entry serves Fauxton. DoeDB pins v1.3.6 in rebar.config.sc
 
 ## Remaining parity priorities
 
-1. Account and database permission management. V2 supports database permission inspection. Database security editing, account creation, user/role assignment, logout and password changes remain gaps.
+1. Account and database permission management. V2 supports database permission inspection. Database security editing, account creation, user/role assignment and password changes remain gaps.
 2. Document and query workflows. V2 covers ordinary document CRUD, Mango find/explain, JSON index creation, partition browsing and named views in either scope. V2 compares reported revision bodies and attachment stubs. Conflict resolution and design/view editing remain classic workflows.
 3. Server operations. Replication jobs, active tasks, maintenance, cluster setup/configuration and CORS remain classic workflows.
 
@@ -231,3 +231,16 @@ The partition workspace reads the native partition metadata and up to 30 documen
 Mango Find, Explain and named-view execution use only the selected partition endpoint. Include an explicit integer limit from 1 to 50 for Find. Each query keeps the original JSON text and existing bookmark rules. Named-view discovery reads design definitions at database scope and skips explicitly global views. Scoped execution preserves duplicate rows and has a 50-row limit. Partition and revision reads recheck the signed-in account. If a check fails after the workspace opens, V2 clears the snapshot and cancels pending reads. Hiding the page also clears it. If the initial session check fails, sign in on the same URL or reload to try again. An additional document-reader grant does not authorize partition navigation.
 
 Run `python test/doedb-v2/partitions.py` with the release, credentials and screenshot environment used by the revisions suite.
+
+## Account and session
+
+Choose **Account** to open a fresh session-only page at the current workspace URL. V2 asks before discarding edited text. The page shows the current name, roles and authentication handler reported by the server. **Clear this browser’s session cookie** rechecks the reviewed name, sends one native `DELETE /_session` and checks `GET /_session` again. A reload or history traversal can check the session but cannot repeat the delete. A verified guest can sign in at the same database/document/partition URL. Basic, proxy or other credentials can continue to authenticate a request after the cookie is cleared.
+
+V2 tabs notify each other to recheck after an in-app session change. A resumed workspace also verifies its caller. A stale workspace with edited text offers read-only copying after the original caller is verified again. Initial session checks and workspace restoration keep the workspace covered while the caller is being checked. If the browser retains the page in its back/forward cache, edited query and view-key text can be copied after the original caller is verified. This works for global and partition routes. Recovery text is transient and browser eviction or a full reload discards it. A submitted document change may commit even after the page is hidden or the session changes. A retired workspace discards its completion, including navigation and deletion messages. Reopen the document under the intended account to check the server revision before another change. A caller check and a subsequent request are separate operations; the server acts on the actual request credentials.
+
+V2 does not read user documents or node configuration for the account page. Native session GET names the configured authentication database when configured. Native user password changes replace a revisioned user document and hash a submitted password on the server (`couch_users_db:before_doc_update/3`). A correct replacement must preserve roles, other document fields and credential settings such as TOTP. Administrator credentials can instead be node configuration; classic manages administrators per node. A proxy may use an external credential store. Credential changes, user creation and role management remain outside this V2 panel.
+
+Run `python test/doedb-v2/account.py` with the existing disposable release credentials and screenshot directory.
+
+
+Protected workspace requests check the entry account immediately before the native request and after reading its response body. This applies to directory and document reads, both query scopes, design and index lists, revision and attachment reads, permissions, and mutations. A changed or unverifiable caller retires the workspace. Choose **Return to workspace** for a fresh load. Index creation records a per-tab receipt for the database and submitting account immediately before POST. If the acknowledgement arrives under another account, the original account can read its inventory and acknowledge the pending outcome. Older unowned pending flags still require explicit review. These checks compare native session names. Separate HTTP requests cannot bind a cookie atomically, detect an intervening switch away and back to the same name, or replace server authorization.

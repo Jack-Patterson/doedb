@@ -89,7 +89,7 @@ function enableFind(panel, editor) {
   }
   editor.addEventListener("input", reset);
   panel.addEventListener("toggle", () => { if (!panel.open) reset(); });
-  window.addEventListener("pagehide", reset);
+  onWorkspaceExit(reset);
 
   async function execute(next) {
     if (pending) return;

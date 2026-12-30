@@ -32,7 +32,7 @@ def details_history(browser, pending):
     url = landing + "?db=private"
     login(page, True)
     page.add_init_script("""if (location.search === '?db=private') {
-      addEventListener('pageshow', e => sessionStorage.setItem('details-restored', String(e.persisted)));
+      addEventListener('pageshow', e => { if (e.persisted) sessionStorage.setItem('details-restored', 'true'); });
     }""")
     page.goto(url)
     details = page.locator("#db-info")
@@ -68,21 +68,15 @@ def details_history(browser, pending):
     login(page, False)
     page.evaluate("sessionStorage.removeItem('details-restored'); history.back()")
     expect(page).to_have_url(url)
-    page.wait_for_function("sessionStorage.getItem('details-restored') !== null")
+    # A cached page checks its caller while covered. The changed account gets
+    # a fresh workspace on the same URL, even when the old page was restored.
+    expect(page.locator("#status")).to_contain_text("does not have access")
     restored = page.evaluate("sessionStorage.getItem('details-restored') === 'true'")
     print(f"Details history pending={pending}, pageshow.persisted={restored}")
-    if pending and restored:
-        page.evaluate("""async () => {
-          releaseDetails();
-          await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-        }""")
     assert not details.evaluate("el => el.open")
     expect(details.locator("p")).to_have_text("")
-    if restored:
-        toggle.click()
-        expect(details).to_contain_text("Database details unavailable. HTTP 403")
-    else:
-        expect(page.locator("#status")).to_contain_text("does not have access")
+    expect(toggle).to_be_hidden()
+    assert page.evaluate("typeof window.releaseDetails === 'undefined'")
     page.close()
     return restored
 
@@ -121,7 +115,7 @@ def exercise(browser, fixture):
             route.fulfill(response=original)
         page.route(endpoint(name), switch_after_read)
         button("Check current database").click()
-        expect(message).to_contain_text("Reload the workspace")
+        expect(page.locator("#account-status")).to_contain_text("account changed")
         expect(button("Create database")).to_be_hidden()
         page.unroute(endpoint(name))
         login(page, True)
@@ -149,12 +143,12 @@ def exercise(browser, fixture):
     # Both a changed caller before opening and a changed caller after review must stop.
     login(page, True)
     button("Create database").click()
-    expect(message).to_contain_text("Reload the workspace")
+    expect(page.locator("#account-status")).to_contain_text("account changed")
     page.reload()
     review(absent)
     login(page, False)
     button("Confirm creation").click()
-    expect(message).to_contain_text("Reload the workspace")
+    expect(page.locator("#account-status")).to_contain_text("account changed")
     assert len(writes) == 1
     login(page, True)
     page.reload()
@@ -214,7 +208,7 @@ def exercise(browser, fixture):
         route.fulfill(response=answer)
     page.route(endpoint(ordinary), switch_on_details)
     toggle.click()
-    expect(details).to_contain_text("Session changed")
+    expect(page.locator("#account-status")).to_contain_text("account changed")
     expect(details).not_to_contain_text("Documents: 0")
     page.unroute(endpoint(ordinary))
     login(page, True)

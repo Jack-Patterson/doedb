@@ -4,37 +4,18 @@ function editableId(id) {
   return routableDatabase(id) && !id.startsWith("_");
 }
 
-// A separate cookie-authenticated request verifies the name captured when
-// this workspace loaded. The server authorizes the subsequent mutation.
-async function checkActionCaller(caller) {
-  const controller = new AbortController();
-  const cancel = () => controller.abort();
-  window.addEventListener("pagehide", cancel);
-  document.addEventListener("visibilitychange", cancel);
-  try {
-    const name = await sessionName(controller);
-    return name === caller ? "verified" : "denied";
-  } catch {
-    return "unverified";
-  } finally {
-    window.removeEventListener("pagehide", cancel);
-    document.removeEventListener("visibilitychange", cancel);
-  }
-}
-
 function enableNewDocument(caller) {
   const button = document.getElementById("new-document");
   button.hidden = false;
+  window.addEventListener("doedb-workspace-resume", () => { button.disabled = false; });
   button.onclick = async () => {
     if (button.disabled) return;
     button.disabled = true;
-    const status = await checkActionCaller(caller);
+    const generation = workspaceGeneration;
+    try { await verifyWorkspaceCaller(generation); } catch { return; }
+    if (!workspaceCurrent(generation)) return;
     button.disabled = false;
-    if (status === "verified") openDocumentEditor(caller);
-    else {
-      button.textContent = "Reload database to check current access";
-      button.onclick = () => location.reload();
-    }
+    openDocumentEditor(caller);
   };
 }
 
@@ -78,22 +59,15 @@ function enableExistingDocument(record, caller) {
     apply(state);
   }
   async function refresh() {
-    if (!reload.hidden) return;
+    if (!workspaceCurrent() || !reload.hidden) return;
     invalidate("checking");
     const capability = new AbortController();
     active = capability;
     const state = documentEditHint(await readTimedJson(url, capability).catch(() => null));
     if (active !== capability) return;
-    // Verify the caller after all asynchronous document and hint reads, even
-    // when the endpoint is missing. No hint establishes the session identity.
-    const session = new AbortController();
-    active = session;
-    const name = await sessionName(session).catch(() => undefined);
-    if (active !== session) return;
     active = null;
-    if (name === undefined) apply("unverified");
-    else apply(name === caller ? state : "denied");
-    return name === caller;
+    apply(state);
+    return true;
   }
   function suspend() {
     if (reload.hidden) invalidate("checking");
@@ -102,8 +76,8 @@ function enableExistingDocument(record, caller) {
   button.onclick = async () => {
     if (!button.disabled && await refresh() && !button.disabled) openDocumentEditor(caller, record, hint);
   };
-  window.addEventListener("pagehide", suspend);
-  window.addEventListener("pageshow", event => { if (event.persisted) refresh(); });
+  onWorkspaceExit(suspend);
+  window.addEventListener("doedb-workspace-resume", refresh);
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) suspend();
     else refresh();
@@ -169,8 +143,11 @@ function openDocumentEditor(caller, record, hint) {
   function dirty() {
     return draft.value !== initial || idInput.value !== "";
   }
+  const currentDrafts = () => dialog.open ? [draft, idInput].filter(el =>
+    el === draft ? draft.value !== initial : idInput.value !== "") : [];
+  documentDrafts = currentDrafts;
   function warnBeforeLeaving(event) {
-    if (dirty() || busy) {
+    if (!workspaceRetired.signal.aborted && (dirty() || busy)) {
       event.preventDefault();
       event.returnValue = "";
     }
@@ -188,6 +165,7 @@ function openDocumentEditor(caller, record, hint) {
   }
   window.addEventListener("beforeunload", warnBeforeLeaving);
   dialog.onclose = () => {
+    if (documentDrafts === currentDrafts) documentDrafts = () => [];
     window.removeEventListener("beforeunload", warnBeforeLeaving);
     if (hint) hint.onChange = null;
   };
@@ -264,18 +242,16 @@ function openDocumentEditor(caller, record, hint) {
     controls.disabled = true;
     get("confirm-delete").disabled = true;
     message.textContent = "Checking current session…";
-    const status = await checkActionCaller(caller);
-    if (status !== "verified" || stale || hint?.state === "checking") {
+    const generation = workspaceGeneration;
+    documentAction = {id, sent: false};
+    if (stale || hint?.state === "checking") {
+      documentAction = null;
       busy = false;
-      if (!stale) {
-        const changed = status === "denied";
-        requireReview(editing ? id : null, (changed ? "Access changed." : "Could not verify the session.") +
-          " No change was sent. Your draft stays here.");
-        hint?.invalidate(changed ? "denied" : "unverified");
-      }
+      requireReview(editing ? id : null, "Review the document before sending this change.");
       return;
     }
     if (!deleting && hint?.state === "read") {
+      documentAction = null;
       busy = false;
       requireReview(id, "The current report does not admit submitting edits. Your draft stays here.");
       return;
@@ -288,10 +264,11 @@ function openDocumentEditor(caller, record, hint) {
       const path = "../../" + encodeURIComponent(db) + "/" + encodeURIComponent(id);
       const url = new URL(path, location.href);
       if (editing) url.searchParams.set("rev", revision);
-      const response = await fetch(url, {
+      const {response, value: answer} = await workspaceRequest(url, {
         method: deleting ? "DELETE" : "PUT", credentials: "same-origin", mode: "same-origin",
         cache: "no-store", redirect: "error", signal: controller.signal, headers: {Accept: "application/json", "Content-Type": "application/json"}, body
-      });
+      }, response => response.json().catch(() => null), () => { documentAction.sent = true; });
+      if (!workspaceCurrent(generation)) return;
       if (editing && [404, 409].includes(response.status)) {
         requireReview(id, "This revision is no longer current. Your draft stays here while you review the latest document.");
       } else if (response.status === 409) {
@@ -303,32 +280,34 @@ function openDocumentEditor(caller, record, hint) {
           hint.invalidate("denied");
         } else message.textContent = denied;
       } else if ([200, 201].includes(response.status)) {
-        const result = await response.json();
+        const result = answer;
         if (result.ok !== true || result.id !== id || typeof result.rev !== "string") throw new Error();
         dialog.close();
         window.removeEventListener("beforeunload", warnBeforeLeaving);
         if (deleting) {
           // Reload the same inspector so its normal authorized read selects the current winner.
-          history.replaceState({deletedRevision: revision}, "", location.pathname + location.search);
+          history.replaceState({deletedRevision: {caller, db, doc, rev: revision}}, "", location.pathname + location.search);
         }
         if (editing) location.reload();
         else location.assign(route({db, doc: id}));
         return;
       } else if ([400, 404, 405, 412, 413, 415, 422].includes(response.status)) {
-        const error = await response.json().catch(() => ({}));
-        const reason = typeof error?.reason === "string" ? " " + error.reason : "";
+        const reason = typeof answer?.reason === "string" ? " " + answer.reason : "";
         message.textContent = "The server rejected this change (HTTP " + response.status + ")." + reason;
       } else {
         // A timeout or intermediary error can arrive after the server commits.
         requireReview(id, unconfirmed);
       }
     } catch {
-      requireReview(id, unconfirmed);
+      if (workspaceCurrent(generation)) requireReview(id, unconfirmed);
     } finally {
       clearTimeout(timeout);
-      busy = false;
-      controls.disabled = !confirmation.hidden;
-      get("confirm-delete").disabled = stale || hint?.state === "checking";
+      if (workspaceCurrent(generation)) {
+        documentAction = null;
+        busy = false;
+        controls.disabled = !confirmation.hidden;
+        get("confirm-delete").disabled = stale || hint?.state === "checking";
+      }
     }
   }
   idInput.readOnly = false;

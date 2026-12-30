@@ -95,21 +95,22 @@ def check_document_hints(browser, fixture, base, evidence):
         page.route(session_url, lambda route: route.fulfill(status=503, body=""))
         page.route(session_url, lambda route: route.continue_(), times=1)
         page.reload()
-        expect(hint).to_contain_text("Could not verify")
-        expect(edit).to_be_disabled()
+        expect(page.locator("#account-status")).to_contain_text("Could not verify")
+        expect(edit).to_be_hidden()
         page.unroute(session_url)
 
         # Keep the original record loaded while the same-origin cookie changes
         # in another client. A delayed initial report cannot enable this record.
         held = []
-        page.route(endpoint, lambda route: held.append(route))
+        page.route(endpoint, lambda route: held.append(route), times=1)
         with page.expect_request(lambda r: r.url == endpoint):
             page.reload()
         assert context.request.post(session_url, data={"name": os.environ["DOE_ADMIN_USER"],
                                                       "password": os.environ["DOE_ADMIN_PASSWORD"]}).ok
         held.pop().fulfill(json={"version": 1, "document_submission": "admitted"})
-        expect(hint).to_contain_text("Reopen the document")
-        expect(edit).to_be_disabled()
+        expect(page.locator("#account-status")).to_contain_text("account changed")
+        expect(page.locator("#document-editor")).to_be_hidden()
+        expect(edit).to_be_hidden()
         page.unroute(endpoint)
         assert context.request.post(session_url, data={"name": user, "password": password}).ok
 
@@ -138,7 +139,7 @@ def check_document_hints(browser, fixture, base, evidence):
             if action != "failed-save":
                 assert context.request.post(session_url, data={"name": os.environ["DOE_ADMIN_USER"],
                                                               "password": os.environ["DOE_ADMIN_PASSWORD"]}).ok
-            page.route(session_url, lambda route: held.append(route))
+            page.route(session_url, lambda route: held.append(route), times=1)
             trigger = launcher if opening else page.locator("#confirm-delete") if action == "delete" else save
             with page.expect_request(lambda r: r.url == session_url):
                 trigger.click()
@@ -154,19 +155,19 @@ def check_document_hints(browser, fixture, base, evidence):
                 request.fulfill(status=503, body="")
             else:
                 request.continue_()
-            if opening:
-                if action == "open-new":
-                    expect(launcher).to_contain_text("Reload database")
-                else:
-                    expect(hint).to_contain_text("Reopen the document")
-                expect(page.locator("#document-editor")).to_be_hidden()
-            else:
-                expect(page.locator("#editor-message")).to_contain_text("No change was sent")
-                assert_copyable('{"sample":"keep visible"}')
-                expect(save).to_be_disabled()
-                expect(page.locator("#delete-confirmation")).to_be_hidden()
-                page.once("dialog", lambda dialog: dialog.accept())
             page.unroute(session_url)
+            if opening:
+                expect(page.locator("#account-status")).to_contain_text("account changed")
+                expect(page.locator("#document-editor")).to_be_hidden()
+            elif action == "failed-save":
+                expect(page.locator("#account-status")).to_contain_text("Could not verify")
+                expect(page.locator("#account-recovery textarea")).to_have_count(0)
+                page.locator("#account-check").click()
+                expect(page.locator("#account-recovery textarea").first).to_have_value('{"sample":"keep visible"}')
+            else:
+                expect(page.locator("#account-status")).to_contain_text("No change was sent")
+                expect(page.locator("#document-editor")).to_be_hidden()
+                expect(page.locator("#account-recovery textarea")).to_have_count(0)
             assert mutations == ["PUT"]  # Only the earlier native role-revocation attempt.
             assert fixture.get(doc_url).json()["_rev"] == rev
             assert fixture.get(db_url + "/never-created").status == 404
@@ -200,15 +201,16 @@ def check_document_hints(browser, fixture, base, evidence):
                 pending.fulfill(json={"ok": True, "userCtx": {"name": user}})
             elif failure != "timeout":
                 pending.fulfill(status=failure, body="")
-            expect(hint).to_contain_text("Could not verify", timeout=8000)
+            expect(page.locator("#account-status")).to_contain_text("Could not verify", timeout=8000)
             if failure == "timeout":
                 pending.abort()
             page.unroute(session_url)
-            expect(save).to_be_disabled()
-            expect(page.locator("#delete-document")).to_be_disabled()
-            assert_copyable(text)
+            expect(page.locator("#document-editor")).to_be_hidden()
+            expect(page.locator("#account-recovery textarea")).to_have_count(0)
+            page.locator("#account-check").click()
+            expect(page.locator("#account-recovery textarea")).to_have_value(text)
             page.once("dialog", lambda dialog: dialog.accept())
-            page.locator("#close-editor").click()
+            page.locator("#account-return").click()
         expect(hint).to_contain_text("advertises submitting edits")
 
         # Hold an old read hint independently of transport cancellation, then
@@ -254,26 +256,26 @@ def check_document_hints(browser, fixture, base, evidence):
         assert context.request.post(session_url, data={"name": os.environ["DOE_ADMIN_USER"],
                                                       "password": os.environ["DOE_ADMIN_PASSWORD"]}).ok
         page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
-        expect(save).to_be_disabled()
-        expect(page.locator("#editor-message")).to_contain_text("Access changed")
-        expect(page.locator("#delete-confirmation")).to_be_hidden()
-        expect(page.locator("#delete-document")).to_be_disabled()
-        assert_copyable('{"sample":"keep on sign out"}')
-        # A session can expire after the last successful hint and before Save.
+        expect(page.locator("#account-details")).to_contain_text("Original session not verified")
+        expect(page.locator("#document-editor")).to_be_hidden()
+        expect(page.locator("#account-recovery textarea")).to_have_count(0)
         assert context.request.post(base + "/_session", data={"name": user, "password": password}).ok
+        page.locator("#account-check").click()
+        copy = page.locator("#account-recovery textarea")
+        expect(copy).to_have_value('{"sample":"keep on sign out"}')
+        assert copy.evaluate("e => e.readOnly")
         page.once("dialog", lambda dialog: dialog.accept())
-        page.locator("#close-editor").click()
+        page.locator("#account-return").click()
         expect(hint).to_contain_text("advertises submitting edits")
         edit.click()
         draft.fill('{"sample":"expired draft"}')
         context.clear_cookies()
         save.click()
-        expect(page.locator("#editor-message")).to_contain_text("No change was sent")
+        expect(page.locator("#account-status")).to_contain_text("No change was sent")
         expired = page.request.put(doc_url, params={"rev": rev}, data={"sample": "native expired write"})
         assert expired.status == 401
-        expect(draft).to_have_value('{"sample":"expired draft"}')
-        expect(save).to_be_disabled()
-        expect(hint).to_contain_text("Reopen the document")
+        expect(page.locator("#document-editor")).to_be_hidden()
+        expect(page.locator("#account-recovery textarea")).to_have_count(0)
         assert mutations == ["PUT"]
         assert fixture.get(doc_url).json()["_rev"] == rev
     finally:

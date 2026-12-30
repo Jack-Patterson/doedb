@@ -131,7 +131,7 @@ def exercise(browser, fixture):
         route.fulfill(response=original)
     page.route(security, swap_on_read)
     read()
-    expect(status).to_contain_text("Session changed")
+    expect(page.locator("#account-status")).to_contain_text("account changed")
     expect(raw).to_be_empty()
     expect(panel.locator("#security-summary")).to_be_empty()
     page.unroute(security)
