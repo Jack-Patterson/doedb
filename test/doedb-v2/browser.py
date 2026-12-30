@@ -400,7 +400,7 @@ with sync_playwright() as runtime:
     expect(sections.get_by_role("button", name="Queries")).to_be_focused()
     page.keyboard.press("Enter")
     expect(page.locator("#query-group > h2")).to_be_focused()
-    for panel_id in ("explain", "views", "indexes"):
+    for panel_id in ("explain", "views", "designs", "indexes"):
         page.keyboard.press("Tab")
         expect(page.locator("#" + panel_id + " > summary")).to_be_focused()
     documents.press("Enter")

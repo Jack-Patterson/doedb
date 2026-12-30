@@ -18,6 +18,7 @@
 <script defer src="index-pin.js"></script>
 <script defer src="indexes.js"></script>
 <script defer src="view-editor.js"></script>
+<script defer src="designs.js"></script>
 <script defer src="views.js"></script>
 <script defer src="query-builder.js"></script>
 <script defer src="find.js"></script>
@@ -236,6 +237,7 @@
 </div>
 <p id="view-page-help">Each live page shows up to 50 rows. Document or view changes can move, repeat or skip rows. Larger offsets cost more to read. Run view starts again at the first page.</p>
 <button id="run-view" type="button">Run view</button>
+<button id="inspect-view-design" type="button" hidden>Inspect this design revision</button>
 <button id="edit-selected-view" type="button" hidden>Manage selected view</button>
 </div>
 <button id="cancel-view" type="button" hidden>Cancel read</button>
@@ -270,6 +272,28 @@
 <button type="button" id="ve-confirm" hidden>Confirm view change</button>
 </div>
 </details>
+</details>
+<details id="designs" hidden>
+<summary>Design documents</summary>
+<p>List database-wide design IDs and revisions, including designs without views. Select a revision to read its definitions and metadata.</p>
+<button type="button" id="design-list">List designs</button>
+<button type="button" id="design-next" hidden>Next designs</button>
+<div id="design-choices" hidden>
+<label for="design-choice">Design document and revision</label>
+<select id="design-choice"></select>
+<button type="button" id="design-read">Read selected revision</button>
+</div>
+<button type="button" id="design-cancel" hidden>Cancel read</button>
+<p id="design-status" role="status"></p>
+<section id="design-body" aria-labelledby="design-title" hidden>
+<h3 id="design-title" tabindex="-1"></h3>
+<p id="design-revision"></p>
+<label for="design-field">Document field</label><select id="design-field"></select>
+<div id="design-members" hidden><label for="design-member">Definition</label><select id="design-member"></select></div>
+<p id="design-note"></p>
+<div id="design-definition"></div>
+<details id="design-wire"><summary>Raw revision JSON</summary><pre id="design-raw" tabindex="0"></pre></details>
+</section>
 </details>
 <details id="indexes" hidden>
 <summary>Mango indexes</summary>

@@ -661,7 +661,7 @@ function enableExplain(verifyRoles) {
         method: "POST", mode: "same-origin", credentials: "same-origin", redirect: "error",
         cache: "no-store", headers: {"Content-Type": "application/json", Accept: "application/json"},
         body, signal: controller.signal
-      });
+      }, verifyRoles);
       if (!response.ok) throw Object.assign(new Error(), {status: response.status});
       if (pending !== controller) return;
       const plan = JSON.parse(wire);
