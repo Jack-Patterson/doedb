@@ -19,6 +19,7 @@
 <script defer src="index-pin.js"></script>
 <script defer src="indexes.js"></script>
 <script defer src="view-editor.js"></script>
+<script defer src="search.js"></script>
 <script defer src="designs.js"></script>
 <script defer src="views.js"></script>
 <script defer src="query-builder.js"></script>
@@ -312,7 +313,7 @@
 </details>
 <details id="designs" hidden>
 <summary>Design documents</summary>
-<p>List database-wide design IDs and revisions, including designs without views. Each page reads the live list. Select a revision to read its definitions and metadata.</p>
+<p>List database-wide design IDs and revisions, including designs without views. Each page reads the live list. Select a revision to inspect its definitions or search one of its named full-text indexes.</p>
 <button type="button" id="design-list">List designs</button>
 <button type="button" id="design-next" hidden>Next designs</button>
 <div id="design-choices" hidden>
@@ -330,6 +331,22 @@
 <p id="design-note"></p>
 <div id="design-definition"></div>
 <button id="design-edit-reducer" type="button" hidden>Edit this JavaScript reducer…</button>
+<p id="search-note" hidden></p>
+<details id="search-panel" hidden>
+<summary>Full-text search</summary>
+<p id="search-target"></p>
+<p>Run a Lucene query against the current index. The names below come from the inspected revision.</p>
+<form id="search-form">
+<label for="search-index">Search index</label><select id="search-index"></select>
+<label for="search-scope">Search scope</label><select id="search-scope"><option value="">Choose a scope</option><option value="global">Database-wide</option><option value="partition">One partition</option></select>
+<label id="search-partition-label" hidden>Partition ID<input id="search-partition" type="text" maxlength="512" autocomplete="off"></label>
+<label for="search-query">Lucene query</label><input type="text" id="search-query" maxlength="4096" placeholder="title:orchard" autocomplete="off" spellcheck="false">
+<p>Shows up to 25 matching IDs and their indexed, stored fields. Narrow the query for more specific results.</p>
+<button type="submit" id="search-run">Search index</button>
+<button type="button" id="search-cancel" hidden>Cancel search</button>
+</form>
+<p id="search-status" role="status"></p><ol id="search-hits"></ol>
+</details>
 <details id="design-wire"><summary>Raw revision JSON</summary><pre id="design-raw" tabindex="0"></pre></details>
 </section>
 </details>
