@@ -204,3 +204,12 @@ body.account-covered > main {position:absolute;pointer-events:none}
 #replication-counts dt {font-size:.85rem;color:var(--muted)}
 #replication-counts dd {margin:0;font-size:1.15rem;font-weight:650;font-variant-numeric:tabular-nums}
 #replication-counts p {flex-basis:100%;margin:0}
+
+#changes {margin:1rem 0;padding:.75rem 1.1rem;border:1px solid var(--line);border-radius:.6rem;background:var(--panel)}
+#changes summary {cursor:pointer;color:var(--accent)}
+#changes > summary {font-weight:650}
+#changes-rows {padding-inline-start:1.75rem}
+#changes-rows li {padding:.45rem .2rem;border-bottom:1px solid var(--line)}
+#changes-rows small {display:block;font-family:ui-monospace,monospace}
+#changes-checkpoint {margin:.65rem 0}
+#changes-classic {display:inline-block;margin:.4rem}

@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="workspace.css">
 <script defer src="account.js"></script>
 <script defer src="partitions.js"></script>
+<script defer src="changes.js"></script>
 <script defer src="security.js"></script>
 <script defer src="users.js"></script>
 <script defer src="replication.js"></script>
@@ -89,6 +90,16 @@
 </details>
 </template>
 <details id="db-info" hidden><summary>Database details</summary><p aria-live="polite"></p><form class="partition-picker" hidden><label>Open a partition by ID<input required autocomplete="off" autocapitalize="none" spellcheck="false"></label><button type="submit">Open partition</button></form></details>
+<details id="changes" hidden>
+<summary>Database changes</summary>
+<p>Read up to 20 changes across this database, starting at the beginning. A later edit can replace an earlier change for the same document.</p>
+<button type="button" id="changes-start">Read first page</button>
+<p role="status" id="changes-status"></p>
+<ol id="changes-rows" aria-label="Change rows"></ol>
+<details id="changes-checkpoint" hidden><summary>Page checkpoint</summary><code id="changes-cursor"></code></details>
+<button type="button" id="changes-next" hidden>Read next page</button>
+<a id="changes-classic" href="../">Open changes in classic</a>
+</details>
 <details id="maintenance" hidden>
 <summary>Database maintenance</summary>
 <p>Inspect storage or request compaction for this database or one design’s view indexes. Database and server administrators can request compaction. The server checks access when you submit.</p>

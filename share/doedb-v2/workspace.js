@@ -421,6 +421,7 @@ async function load(caller, sessionError, generation, report) {
         if (doc === null) {
           enableDatabaseDetails();
           if (caller) {
+            enableChanges(report.roles);
             enableSecurity();
             enableMaintenance();
           }
