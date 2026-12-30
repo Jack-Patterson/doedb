@@ -609,6 +609,8 @@ function showError(error, message, container) {
 }
 if (accountState()) openAccountPage();
 else {
+  enableDraftTools("draft");
+  enableDraftTools("query");
   enableSectionNavigation();
   enableWorkspaceAccount();
 }

@@ -27,6 +27,7 @@
 <script defer src="documents.js"></script>
 <script defer src="explorer.js"></script>
 <script defer src="section-nav.js"></script>
+<script defer src="draft-tools.js"></script>
 <script defer src="workspace.js"></script>
 </head>
 <body>
@@ -197,6 +198,7 @@
 <button type="button" id="builder-apply">Insert preview into editor</button></div></section>
 <label for="query">Mango query JSON</label>
 <p id="stats-help">To measure a Find page, include <code>"execution_stats": true</code> in the query.</p>
+<div id="query-tools" class="draft-tools" role="group" aria-label="Query JSON tools" hidden></div>
 <textarea id="query" aria-describedby="stats-help" rows="4" autocomplete="off" spellcheck="false" placeholder='{"selector": {}}'></textarea>
 <button id="plan" type="button">Explain query</button>
 <button id="run-query" type="button">Run query</button>
@@ -423,6 +425,13 @@
 </div>
 </div>
 </div>
+<template id="draft-tools-template">
+<button type="button" data-action="check">Check JSON</button>
+<button type="button" data-action="format">Format</button>
+<button type="button" data-action="compact">Compact</button>
+<button type="button" data-action="undo" hidden>Undo formatting</button>
+<span role="status"></span>
+</template>
 <dialog id="document-editor" aria-labelledby="editor-heading">
 <h2 id="editor-heading"></h2>
 <p id="editor-context"></p>
@@ -435,6 +444,7 @@
 <p id="id-help">Leave blank for an automatic ID. In a partitioned database, enter a full ID or type a prefix such as north: and choose Generate ID.</p>
 </div>
 <label for="draft">Document fields (JSON object)</label>
+<div id="draft-tools" class="draft-tools" role="group" aria-label="Document JSON tools" hidden></div>
 <textarea id="draft" aria-describedby="editor-hint metadata-note" rows="12" spellcheck="false" autocomplete="off"></textarea>
 <p id="metadata-note"></p>
 <div class="editor-actions">
