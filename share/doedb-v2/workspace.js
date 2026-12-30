@@ -277,7 +277,10 @@ async function load(caller, sessionError, generation) {
         list(page.rows.map(row => row.id));
         if (doc === null) {
           enableDatabaseDetails();
-          if (caller) enableSecurity();
+          if (caller) {
+            enableSecurity();
+            enableMaintenance();
+          }
         }
         detail.hidden = false;
         if (caller) {

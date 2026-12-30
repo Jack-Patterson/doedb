@@ -135,14 +135,14 @@ li :focus-visible {outline-offset:-3px}
 #db-name {width:min(100%,28rem)}
 #db-create button:disabled {opacity:.65;cursor:default}
 
-#security {margin-bottom:1rem;padding:.75rem 1.1rem;background:var(--panel);border:1px solid var(--line);border-radius:.6rem}
-#security summary {color:var(--accent);cursor:pointer;font-weight:650}
-#security p {margin:.6rem 0 .35rem}
+#security,#maintenance {margin-bottom:1rem;padding:.75rem 1.1rem;background:var(--panel);border:1px solid var(--line);border-radius:.6rem}
+#security summary,#maintenance summary {color:var(--accent);cursor:pointer;font-weight:650}
+#security p,#maintenance p {margin:.6rem 0 .35rem}
 #security pre {max-height:18rem}
 
-#security-summary {display:grid;grid-template-columns: max-content minmax(0,1fr);gap:.25rem .85rem;margin:.7rem 0}
-#security-summary dt {font-weight:600}
-#security-summary dd {margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+#security-summary,#maint-facts {display:grid;grid-template-columns: max-content minmax(0,1fr);gap:.25rem .85rem;margin:.7rem 0}
+#security-summary dt,#maint-facts dt {font-weight:600}
+#security-summary dd,#maint-facts dd {margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
 #security-raw summary {font-weight:500}
 
 #attachments {margin:.7rem 0;padding:.65rem;border:1px solid var(--line);border-radius:.4rem;overflow-wrap:anywhere}
@@ -182,3 +182,8 @@ body.account-covered > main {position:absolute;pointer-events:none}
 #ve-status,#ve-current {overflow-wrap:anywhere}
 #ve-current {white-space:pre-wrap;max-height:16rem;overflow:auto}
 .ve-buttons {display:flex;flex-wrap:wrap;gap:.5rem}
+
+#maintenance input,#maintenance select {max-width:100%}
+#maint-confirmation {border-inline-start:3px solid var(--accent);padding-inline-start:.8rem}
+#maint-design-label[hidden] {display:none}
+#maint-design {display:block}

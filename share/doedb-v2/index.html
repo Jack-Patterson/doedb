@@ -10,6 +10,7 @@
 <script defer src="partitions.js"></script>
 <script defer src="security.js"></script>
 <script defer src="databases.js"></script>
+<script defer src="maintenance.js"></script>
 <script defer src="indexes.js"></script>
 <script defer src="view-editor.js"></script>
 <script defer src="views.js"></script>
@@ -47,6 +48,23 @@
 <button type="button" id="read-db" hidden>Check current database</button>
 </div>
 <details id="db-info" hidden><summary>Database details</summary><p aria-live="polite"></p><form class="partition-picker" hidden><label>Open a partition by ID<input required autocomplete="off" autocapitalize="none" spellcheck="false"></label><button type="submit">Open partition</button></form></details>
+<details id="maintenance" hidden>
+<summary>Database maintenance</summary>
+<p>Inspect storage or request compaction for this database or one design’s view indexes. Database and server administrators can request compaction. The server checks access when you submit.</p>
+<label for="maint-scope">Maintenance target</label>
+<select id="maint-scope"><option value="db">Database files</option><option value="design">Design view indexes</option></select>
+<label id="maint-design-label" hidden>Design name (without _design/)<input id="maint-design" maxlength="256" autocomplete="off" spellcheck="false"></label>
+<button type="button" id="maint-read">Refresh storage status</button>
+<dl id="maint-facts"></dl>
+<p role="status" id="maint-status"></p>
+<button type="button" id="maint-review" hidden>Review compaction</button>
+<div id="maint-confirmation" hidden>
+<p id="maint-warning"></p>
+<button type="button" id="maint-cancel">Cancel</button>
+<button type="button" id="maint-send" aria-describedby="maint-warning">Confirm compaction</button>
+</div>
+<button type="button" id="maint-dismiss" hidden>Acknowledge status</button>
+</details>
 <div id="partition-scope" hidden><strong></strong> · <a>All database documents</a><form class="partition-picker"><label>Open a partition by ID<input required autocomplete="off" autocapitalize="none" spellcheck="false"></label><button type="submit">Open partition</button></form></div>
 <details id="security" hidden>
 <summary>Database permissions</summary>
