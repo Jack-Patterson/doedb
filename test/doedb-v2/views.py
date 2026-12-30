@@ -194,12 +194,18 @@ def exercise(browser, fixture):
     page.locator("#named-view").select_option(label=label)
     run(page)
     expect(result.locator("li")).to_have_count(50)
+    page.locator("#view-filter").select_option("range")
+    page.locator("#view-start").fill("null")
     assert fixture.put(db_url + "/_security", data={"members": {"names": ["other-fixture-member"]}}).ok
+    if os.getenv("DOE_TEST_ADDITIONAL_READER") == "1":
+        allowed = page.request.get(db_url + "/_all_docs", params={"key": '"station/a"', "include_docs": "true"})
+        assert allowed.ok and allowed.json()["rows"][0]["doc"]["_id"] == "station/a"
     run(page, 403)
     expect(status).to_contain_text("cannot run views here (HTTP 403)")
     expect(result).to_be_empty()
     expect(page.locator("#named-view option")).to_have_count(0)
     expect(page.locator("#discover-views")).to_be_focused()
+    expect(page.locator("#view-start")).to_have_value("")
     discover(page, status=403)
     expect(status).to_contain_text("cannot discover views here (HTTP 403)")
     assert not writes, writes

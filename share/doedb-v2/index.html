@@ -165,11 +165,25 @@
 <div id="view-controls" hidden>
 <label for="named-view">Design document and view</label><select id="named-view" aria-describedby="view-scope"></select>
 <label for="view-mode">Show</label><select id="view-mode"></select>
-<label for="view-key">Exact key (optional JSON)</label>
+<div class="view-options">
+<div><label for="view-filter">Keys</label><select id="view-filter"><option value="exact">Any or exact key</option><option value="range">Key range</option></select></div>
+<div><label for="view-direction">Direction</label><select id="view-direction"><option value="asc">Ascending</option><option value="desc">Descending</option></select></div>
+</div>
+<div id="view-exact"><label for="view-key">Exact key (optional JSON)</label>
 <textarea id="view-key" rows="2" spellcheck="false" autocomplete="off" placeholder='For example, ["north", 7]'></textarea>
+</div>
+<div id="view-range" hidden>
+<p id="view-range-help">Start with the lower key for ascending order or the higher key for descending order. Leave a bound blank for an open end. Type null to match the JSON null key.</p>
+<div class="view-options">
+<div><label for="view-start">Start key</label><textarea id="view-start" rows="2" spellcheck="false" autocomplete="off" aria-describedby="view-range-help"></textarea></div>
+<div><label for="view-end">End key</label><textarea id="view-end" rows="2" spellcheck="false" autocomplete="off" aria-describedby="view-range-help"></textarea></div>
+</div>
+<label><input type="checkbox" id="view-include-end" checked disabled> Include the end key</label>
+</div>
 <button id="run-view" type="button">Run view</button>
 <button id="edit-selected-view" type="button" hidden>Manage selected view</button>
 </div>
+<button id="cancel-view" type="button" hidden>Cancel read</button>
 <p id="view-status" aria-live="polite"></p>
 <div id="view-results"></div>
 <details id="ve-panel" hidden>

@@ -174,9 +174,18 @@ V2 lists map/reduce views from 30 design documents at a time. Use **Next design
 documents** to see the next batch and **Discover views** to return to the first.
 Choose map rows, or a total or grouped result when the view defines a reducer.
 Leave the key blank to read all keys within the row limit, or enter an exact JSON
-key, including `null`. V2 sends the key as typed. Each explicit GET requests at
+key, including `null`. Choose **Key range** to supply either or both JSON bounds.
+Ascending traverses lower to higher keys. For descending, enter the higher start
+and lower end. **Include the end key** controls all emissions at that key.
+V2 validates JSON locally and sends each active key as typed. Each explicit GET requests at
 most 50 rows. If 50 rows arrive, more may match. Duplicate emissions remain
-separate, and **Raw view response** shows the returned JSON text.
+separate, and **Raw view response** shows the returned JSON text. A reducer applies
+to matching emissions. The row limit bounds the displayed result, not the cost of
+building an index or computing a reduction. There is no row continuation or
+document-ID tie breaker. Editing a bound or choosing **Cancel read** discards the
+pending browser response. Native authorization applies to each read; a subsequent
+denial clears results and filters. V2 checks caller and session roles before and
+after reads. Database membership can change independently between requests.
 The database-wide workspace also lists partition-local views. Explicit
 partition-local definitions are labeled. A design that omits the setting inherits
 the database default. Choose a partition under Database details to run local views. Server permissions apply
@@ -188,7 +197,8 @@ Review the destination, revision, scope, map and reduce before confirming. The s
 
 Run `python test/doedb-v2/views.py` with the same disposable credentials and
 screenshot directory as the Mango suite. Set `DOE_TEST_ADDITIONAL_READER=1`
-on a standalone node to include its document-only reader grant.
+on a standalone node to include its document-only reader grant. Run
+`python test/doedb-v2/view_ranges.py` for two-shard range and cancellation coverage.
 
 ## Mango indexes
 

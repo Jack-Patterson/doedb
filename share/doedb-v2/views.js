@@ -1,12 +1,15 @@
 "use strict";
 
-function enableViews() {
+function enableViews(verifyRoles) {
   const get = id => document.getElementById(id);
   const panel = get("views");
   const controls = get("view-controls");
   const picker = get("named-view");
   const mode = get("view-mode");
   const key = get("view-key");
+  const filter = get("view-filter"), direction = get("view-direction");
+  const startKey = get("view-start"), endKey = get("view-end"), includeEnd = get("view-include-end");
+  const cancel = get("cancel-view");
   const more = get("next-designs");
   const status = get("view-status");
   const output = get("view-results");
@@ -29,6 +32,7 @@ function enableViews() {
 
   function setBusy(busy) {
     output.setAttribute("aria-busy", String(busy));
+    cancel.hidden = !busy;
     for (const button of [get("discover-views"), more, get("run-view")]) {
       if (busy) button.setAttribute("aria-disabled", "true");
       else button.removeAttribute("aria-disabled");
@@ -126,7 +130,7 @@ function enableViews() {
     output.append(list, raw);
     status.textContent = rows.length + (rows.length === 1 ? " row returned." : " rows returned.");
     if (errors) status.textContent += " Server-reported row errors: " + errors + ".";
-    if (rows.length === rowLimit) status.textContent += " Display limit reached. More rows may match. Enter an exact key to narrow the result.";
+    if (rows.length === rowLimit) status.textContent += " Display limit reached. More rows may match. Use a key or range to narrow the result.";
   }
   async function loadView(path, params, discover) {
     if (pending) return;
@@ -135,14 +139,21 @@ function enableViews() {
     setBusy(true);
     output.replaceChildren();
     status.textContent = discover ? "Reading design documents…" : "Reading view rows…";
+    const source = discover ? (params.has("startkey") ? more : get("discover-views")) : get("run-view");
+    cancel.onclick = () => {
+      (source.hidden ? get("discover-views") : source).focus();
+      clearResult();
+      status.textContent = "Read canceled.";
+    };
     try {
       const url = new URL(discover ? root + path : queryPath(path), location.href);
       url.search = params.toString();
       const {response, wire} = await queryResponse(url, {mode: "same-origin", credentials: "same-origin", redirect: "error",
-        headers: {Accept: "application/json"}, cache: "no-store", signal: controller.signal});
-      if (pending !== controller) return;
+        headers: {Accept: "application/json"}, cache: "no-store", signal: controller.signal}, verifyRoles);
+      if (pending !== controller || controller.signal.aborted || !workspaceCurrent()) return;
       if ([401, 403].includes(response.status)) {
         clearChoices();
+        resetKeys();
         status.textContent = "This session cannot " + (discover ? "discover" : "run") + " views here (HTTP " + response.status + ").";
       } else if (!response.ok) {
         showQueryError(status, output, response.status, wire);
@@ -171,27 +182,47 @@ function enableViews() {
   more.onclick = () => discover(nextId);
   picker.onchange = selectView;
   mode.onchange = clearResult;
-  key.oninput = clearResult;
+  const blankKey = value => /^[ \t\r\n]*$/.test(value); // JSON whitespace only
+  function showFilter() {
+    get("view-exact").hidden = filter.value === "range";
+    get("view-range").hidden = filter.value !== "range";
+    includeEnd.disabled = blankKey(endKey.value);
+  }
+  function resetKeys() {
+    for (const field of [key, startKey, endKey]) field.value = "";
+    filter.value = "exact";
+    direction.value = "asc";
+    includeEnd.checked = true;
+    showFilter();
+  }
+  filter.onchange = () => { clearResult(); showFilter(); };
+  direction.onchange = includeEnd.onchange = clearResult;
+  for (const field of [key, startKey, endKey]) field.oninput = () => { clearResult(); showFilter(); };
   get("run-view").onclick = () => {
     const choice = choices[picker.selectedIndex];
     if (!choice || pending) return;
     clearResult();
     const params = new URLSearchParams({limit: String(rowLimit), reduce: String(mode.value !== "map")});
     if (mode.value === "group") params.set("group", "true");
-    if (key.value.trim()) {
-      try { JSON.parse(key.value); } catch {
+    const range = filter.value === "range";
+    if (direction.value === "desc") params.set("descending", "true");
+    for (const [param, input] of range ? [["startkey", startKey], ["endkey", endKey]] : [["key", key]]) {
+      if (blankKey(input.value)) continue;
+      try { JSON.parse(input.value); } catch {
         status.textContent = "Enter a valid JSON key or leave it empty.";
-        key.focus();
+        input.focus();
         return;
       }
-      params.set("key", key.value);
+      params.set(param, input.value);
     }
+    if (params.has("endkey") && !includeEnd.checked) params.set("inclusive_end", "false");
     loadView("_design/" + encodeURIComponent(choice.name) + "/_view/" + encodeURIComponent(choice.view), params, false);
   };
   panel.addEventListener("toggle", () => { if (!panel.open) clearChoices(); });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) clearChoices(); });
   onWorkspaceExit(() => {
     clearChoices();
-    key.value = "";
+    resetKeys();
     panel.open = false;
   });
 }

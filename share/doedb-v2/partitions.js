@@ -64,7 +64,7 @@ if (partition !== null && !accountState()) {
 // additional caller checks; design discovery explicitly uses its database route.
 async function queryResponse(url, options, validate) {
   if (partition === null) {
-    const {response, value} = await workspaceRequest(url, options);
+    const {response, value} = await workspaceRequest(url, options, undefined, undefined, validate);
     return {response, wire: value};
   }
   if (partitionClosed) throw new Error("Partition closed.");
@@ -146,7 +146,7 @@ async function loadPartition(caller, verifyRoles) {
     if (caller) {
       enableExplain();
       document.getElementById("partition-query-limit").hidden = false;
-      enableViews();
+      enableViews(verifyRoles);
       document.querySelector("#view-scope").textContent = "Discovery reads database design documents. Runs use only partition-local views in the selected partition.";
     }
   } catch (error) {
