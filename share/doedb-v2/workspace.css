@@ -288,3 +288,18 @@ body.account-covered > main {position:absolute;pointer-events:none}
 #jobs-results dl {margin:.5rem 0 0;display:grid;grid-template-columns:1fr auto;gap:.15rem .65rem;font-size:.87rem}
 #jobs-results dt {color:var(--muted)}
 #jobs-results dd {margin:0;text-align:right;font-variant-numeric:tabular-nums}
+
+#builder-panel {margin:.6rem 0;padding:.8rem;border:1px solid var(--line);border-radius:.5rem;background:var(--panel)}
+#builder-panel fieldset {min-width:0;padding:.6rem;margin:0 0 .6rem;border:1px solid var(--line)}
+#builder-panel legend {font-weight:600;color:var(--accent)}
+.builder-fields,.builder-actions {display:flex;flex-wrap:wrap;align-items:end;gap:.55rem}
+#builder-panel label {min-width:0;font-size:.86rem;margin:0}
+.builder-fields label {flex:1 1 7rem}
+.builder-fields label:first-child {flex:2 1 10rem}
+#builder-panel input,#builder-panel select {box-sizing:border-box;width:100%;padding:.45rem;background:var(--code);color:var(--ink);border:1px solid var(--muted);border-radius:.3rem;font:inherit}
+#builder-panel label[hidden] {display:none}
+#builder-limit {display:block;max-width:5rem}
+#builder-preview {white-space:pre-wrap;overflow-wrap:anywhere;max-height:15rem;overflow:auto}
+#builder-panel button:disabled {opacity:.55}
+#builder-panel .builder-fields button {background:var(--code);color:var(--ink);border:1px solid var(--line)}
+#builder-panel input,#builder-panel select {font-weight:400}

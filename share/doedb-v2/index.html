@@ -18,6 +18,7 @@
 <script defer src="indexes.js"></script>
 <script defer src="view-editor.js"></script>
 <script defer src="views.js"></script>
+<script defer src="query-builder.js"></script>
 <script defer src="find.js"></script>
 <script defer src="revisions.js"></script>
 <script defer src="attachments.js"></script>
@@ -178,6 +179,22 @@
 <summary>Query documents</summary>
 <p>Run a Mango query to read matching documents, or explain it to inspect the proposed index plan.</p>
 <p id="partition-query-limit" hidden>For partition results, include a limit from 1 to 50 in the query.</p>
+<button type="button" id="builder-toggle" aria-expanded="false" aria-controls="builder-panel">Build filters</button>
+<section id="builder-panel" aria-label="Mango filter builder" hidden>
+<p>Match all filters. Use dots for nested fields. Preview your query before putting it in the editor.</p>
+<div id="builder-filters"></div>
+<template id="builder-row"><fieldset><legend>Filter</legend><div class="builder-fields">
+<label>Field path<input class="builder-path" maxlength="200" placeholder="station.reading" autocomplete="off" spellcheck="false"></label>
+<label>Operator<select class="builder-op"><option value="$eq">Equals</option><option value="$ne">Does not equal</option><option value="$gt">Greater than</option><option value="$gte">At least</option><option value="$lt">Less than</option><option value="$lte">At most</option><option value="$exists">Exists</option><option value="$in">In list</option></select></label>
+<label>Value type<select class="builder-type"><option>Text</option><option>Number</option><option>True</option><option>False</option><option>Null</option><option>Array</option></select></label>
+<label>Value<input class="builder-value" maxlength="2048" autocomplete="off" spellcheck="false"></label>
+<button type="button">Remove</button></div></fieldset></template>
+<div class="builder-actions"><button type="button" id="builder-add">Add filter</button>
+<label>Page limit<input id="builder-limit" inputmode="numeric" maxlength="2" value="20" autocomplete="off"></label>
+<button type="button" id="builder-generate" disabled>Preview JSON</button></div>
+<p id="builder-message" aria-live="polite"></p>
+<div id="builder-review" hidden><pre id="builder-preview" tabindex="0" role="region" aria-label="Query preview"></pre>
+<button type="button" id="builder-apply">Insert preview into editor</button></div></section>
 <label for="query">Mango query JSON</label>
 <p id="stats-help">To measure a Find page, include <code>"execution_stats": true</code> in the query.</p>
 <textarea id="query" aria-describedby="stats-help" rows="4" autocomplete="off" spellcheck="false" placeholder='{"selector": {}}'></textarea>
