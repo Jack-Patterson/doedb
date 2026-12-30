@@ -20,6 +20,17 @@
 
     Rewrites are deprecated in CouchDB 3.0, and will be removed in CouchDB 4.0.
 
+    The handler returns HTTP 403 by default. If an existing application uses
+    this endpoint, its operator can enable it in the node's local configuration::
+
+        [chttpd]
+        enable_rewrites = true
+
+    Set this on each node serving client requests. The legacy node-local HTTP
+    handler reads the separate ``[couch_httpd] enable_rewrites`` setting.
+    Existing design documents and their direct attachment and view URLs are
+    unchanged.
+
 .. http:any:: /{db}/_design/{ddoc}/_rewrite/{path}
     :synopsis: Rewrites HTTP request for the specified path by using stored
                array of routing rules or JavaScript function

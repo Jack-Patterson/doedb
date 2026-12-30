@@ -516,7 +516,9 @@
     "path relative to server on test_rewrite_suite_db",
     "path relative to server on test_rewrite_suite_db%2Fwith_slashes",
     "requests with body preserve the query string rewrite on test_rewrite_suite_db",
-    "requests with body preserve the query string rewrite on test_rewrite_suite_db%2Fwith_slashes"
+    "requests with body preserve the query string rewrite on test_rewrite_suite_db%2Fwith_slashes",
+    "rewrite requests blocked by default on test_rewrite_suite_db",
+    "rewrite requests blocked by default on test_rewrite_suite_db%2Fwith_slashes"
   ],
   "RewriteTest": [
     "basic rewrites on test_rewrite_suite_db",
