@@ -332,3 +332,7 @@ body.account-covered > main {position:absolute;pointer-events:none}
 .draft-tools:not([hidden]) {display:flex;align-items:center;flex-wrap:wrap;gap:.3rem;margin:.35rem 0 .5rem}
 .draft-tools button {background:var(--code);color:var(--accent);border:1px solid var(--line);font-size:.85rem;min-height:2.25rem}
 .draft-tools [role=status] {font-size:.85rem;color:var(--muted);overflow-wrap:anywhere}
+
+#index-pin select {max-width:100%}
+#pin-json {max-height:18rem;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+#pin-question {overflow-wrap:anywhere}

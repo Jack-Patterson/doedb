@@ -1,6 +1,6 @@
 "use strict";
 
-function enableIndexes() {
+function enableIndexes(verifyRoles) {
   const get = id => document.getElementById(id);
   const panel = get("indexes");
   const list = get("index-list");
@@ -21,6 +21,9 @@ function enableIndexes() {
   let fresh = false;
   let reading = false;
   let reviewed = "";
+  const pins = enableIndexPins(panel);
+  const scoped = partition !== null;
+  get("index-management").hidden = scoped;
   panel.hidden = false;
 
   function controls() {
@@ -51,6 +54,7 @@ function enableIndexes() {
 
   async function inventory() {
     if (reading) return;
+    pins.clear();
     reading = true;
     fresh = false;
     controls();
@@ -60,19 +64,19 @@ function enableIndexes() {
     active = controller;
     const timer = setTimeout(() => controller.abort(), 30000);
     try {
-      const {response, value: wire} = await workspaceRequest(url, {...options, signal: controller.signal});
-      if (active !== controller) return;
+      const {response, value: wire} = await workspaceRequest(url, {...options, signal: controller.signal}, undefined, undefined, verifyRoles);
+      if (active !== controller || partitionClosed) return;
+      if (controller.signal.aborted) throw new Error();
       if (!response.ok) {
         inventoryStatus.textContent = "Could not read indexes. " + errorText(response.status, wire);
         return;
       }
-      const {indexes: rows} = protocolFields(parseDocumentPage(wire));
+      const {indexes: rows, total_rows: total} = protocolFields(parseDocumentPage(wire));
       const labels = JSON.parse(wire).indexes;
-      const items = rows.map((row, i) => {
-        protocolFields(row);
-        return detail(indexLabel(labels[i]) || "Index metadata", formatDocument(row));
-      });
+      const records = rows.map(row => protocolFields(row));
+      const items = rows.map((row, i) => detail(indexLabel(labels[i]) || "Index metadata", formatDocument(row)));
       list.replaceChildren(...items, detail("Raw inventory response", wire));
+      pins.populate(labels, total, records);
       fresh = true;
       inventoryStatus.textContent = rows.length + (rows.length === 1 ? " index." : " indexes.");
     } catch {
@@ -86,6 +90,26 @@ function enableIndexes() {
       }
     }
   }
+
+  refresh.onclick = inventory;
+  panel.ontoggle = () => {
+    if (!panel.open) { pins.close(); return; }
+    if (!fresh && phase !== "write") inventory();
+  };
+  let suspended = false;
+  function suspend() {
+    suspended = true;
+    active?.abort();
+    active = null;
+    reviewed = "";
+    fresh = false;
+    reading = false;
+    pins.clear();
+    list.replaceChildren();
+  }
+  onWorkspaceExit(suspend);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) suspend(); });
+  if (scoped) return suspend; // Only read the database inventory in partition workspaces.
 
   review.onclick = () => {
     if (!fresh || phase !== "edit") return;
@@ -172,8 +196,6 @@ function enableIndexes() {
       }
     }
   };
-  refresh.onclick = inventory;
-  panel.ontoggle = () => { if (panel.open && !fresh && phase !== "write") inventory(); };
 
   function restore() {
     try {
@@ -187,18 +209,6 @@ function enableIndexes() {
     if (panel.open) inventory();
   }
 
-  let suspended = false;
-  function suspend() {
-    suspended = true;
-    active?.abort();
-    active = null;
-    reviewed = "";
-    fresh = false;
-    reading = false;
-    list.replaceChildren();
-  }
-  onWorkspaceExit(suspend);
-  document.addEventListener("visibilitychange", () => { if (document.hidden) suspend(); });
   window.addEventListener("doedb-workspace-resume", () => {
     if (suspended) { suspended = false; restore(); }
   });

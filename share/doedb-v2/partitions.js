@@ -2,7 +2,7 @@
 
 const partition = new URLSearchParams(location.search).get("partition");
 
-let suspendPartitionRevisions;
+let suspendPartitionRevisions, suspendPartitionIndexes;
 let partitionClosed = false;
 const partitionReads = new Set();
 
@@ -35,6 +35,7 @@ function openPartition(event) {
 function closePartition(message) {
   if (partitionClosed) return;
   partitionClosed = true;
+  suspendPartitionIndexes?.();
   suspendPartitionRevisions?.();
   suspendPartitionRevisions = null;
   for (const controller of partitionReads) controller.abort();
@@ -147,6 +148,7 @@ async function loadPartition(caller, verifyRoles) {
     }
     if (caller) {
       enableExplain(verifyRoles);
+      suspendPartitionIndexes = enableIndexes(verifyRoles);
       document.getElementById("partition-query-limit").hidden = false;
       enableViews(verifyRoles);
       document.querySelector("#view-scope").textContent = "Discovery reads database design documents. Runs use only partition-local views in the selected partition.";

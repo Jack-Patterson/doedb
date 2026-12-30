@@ -589,7 +589,7 @@ async function load(caller, sessionError, generation, report) {
   if (caller) {
     enableExplain(verifyRoles);
     enableViews(verifyRoles);
-    enableIndexes();
+    enableIndexes(verifyRoles);
     if (!db.startsWith("_")) enableNewDocument(caller);
   }
 }
