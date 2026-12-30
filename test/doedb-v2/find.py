@@ -102,6 +102,21 @@ def exercise(browser, fixture, reader_granted):
     assert requests == []
 
     editor.fill(query)
+    def result(wire):
+        page.route(endpoint, lambda r: r.fulfill(content_type="application/json", body=wire), times=1)
+        submit(page)
+
+    result('{"docs":[{0:1,"sample":"fixture-note"}]}')
+    expect(status).to_contain_text("Could not read query results.")
+    expect(output).to_be_empty()
+    assert "fixture-note" not in status.inner_text()
+    # JSON whitespace and escaped member names are valid. Duplicate members and
+    # numeric spellings must survive even though native JSON.parse normalizes them.
+    result('{"docs":[{\r\n' + r'"雪\u0031":[-0,1.20E+09,-9007199254740993],"雪1":9007199254740993}]}')
+    expect(status).to_have_text("Page 1 · 1 match.")
+    assert "".join(output.locator("pre").inner_text().split()) == (
+        '{"雪1":[-0,1.20E+09,-9007199254740993],"雪1":9007199254740993}'
+    )
     first = submit(page)
     assert first.request.post_data == query
     token = first.json()["bookmark"]

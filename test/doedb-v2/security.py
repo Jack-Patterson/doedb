@@ -63,6 +63,11 @@ def exercise(browser, fixture):
     expect(panel.get_by_role("button")).to_have_count(1)
     expect(status).to_contain_text("snapshot")
     summary = panel.locator("#security-summary")
+    page.route(security, lambda r: r.fulfill(content_type="application/json", body='{0:"fixture-note"}'), times=1)
+    read()
+    expect(status).to_have_text("Permission inspection unavailable. Invalid JSON response.")
+    expect(raw).to_be_empty()
+    expect(summary).to_be_empty()
     # Supply wire shapes the native write validator may reject to the shipped parser.
     shapes = [{group: None} for group in ("admins", "members")]
     shapes += [{group: {kind: None}} for group in ("admins", "members") for kind in ("names", "roles")]

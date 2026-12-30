@@ -31,9 +31,7 @@ function enableReplicationStatus(caller) {
   const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
   async function consume(response, allowMissingBranch) {
     if (response.status !== 200) return null;
-    const text = await boundedJsonText(response);
-    JSON.parse(text); // Validate the original syntax before preserving numeric tokens.
-    const data = parseDocumentPage(text);
+    const data = parseDocumentPage(await boundedJsonText(response));
     if (allowMissingBranch && data === null) return null;
     if (!isObject(data) || !uniqueMembers(data)) throw new Error();
     return data;
