@@ -83,12 +83,17 @@ function enableExistingDocument(record, caller) {
     else refresh();
   });
   refresh();
+  return hint;
 }
 
-function openDocumentEditor(caller, record, hint) {
+function applicationFields(record) {
+  return Object.fromEntries(Object.entries(record).filter(([key]) => !originalKey(key).startsWith("_")));
+}
+
+function openDocumentEditor(caller, record, hint, recovery) {
   const get = id => document.getElementById(id);
   const dialog = get("document-editor");
-  if (dialog.open) return;
+  if (dialog.open || (recovery && hint?.state !== "submit")) return;
   const draft = get("draft");
   const idInput = get("document-id");
   const controls = get("editor-fields");
@@ -96,12 +101,11 @@ function openDocumentEditor(caller, record, hint) {
   const confirmation = get("delete-confirmation");
   const editing = record !== undefined;
   const members = Object.entries(record ?? {});
-  const fields = Object.fromEntries(members.filter(([key]) => !originalKey(key).startsWith("_")));
   const metadata = members.filter(([key]) => originalKey(key).startsWith("_"));
   const hasUnknownMetadata = metadata.some(([key]) => !["_id", "_rev", "_attachments"].includes(originalKey(key)));
   const attachments = editing && firstMember(record, "_attachments");
   const revision = editing && firstMember(record, "_rev").slice(1);
-  const initial = editing ? formatDocument(fields) : "{}";
+  const initial = editing ? formatDocument(applicationFields(record)) : "{}";
   let busy = false;
   let stale = false;
   function generatedId() {
@@ -122,10 +126,12 @@ function openDocumentEditor(caller, record, hint) {
   get("editor-context").textContent = editing ? doc + " · Revision " + revision : db;
   get("create-id").hidden = editing;
   idInput.value = "";
-  draft.value = initial;
+  draft.value = recovery ? recovery.text : initial;
   const count = attachments ? Object.keys(attachments).length : 0;
   get("metadata-note").textContent = "DoeDB manages fields beginning with an underscore." +
     (count ? " Saving keeps " + count + (count === 1 ? " attachment." : " attachments.") : "");
+  if (recovery) get("metadata-note").textContent += " Draft from revision " + recovery.rev +
+    ". Save creates a new revision from the displayed current revision.";
   confirmation.hidden = true;
   get("conflict-actions").hidden = true;
   get("delete-document").hidden = !editing;
@@ -267,7 +273,7 @@ function openDocumentEditor(caller, record, hint) {
       const {response, value: answer} = await workspaceRequest(url, {
         method: deleting ? "DELETE" : "PUT", credentials: "same-origin", mode: "same-origin",
         cache: "no-store", redirect: "error", signal: controller.signal, headers: {Accept: "application/json", "Content-Type": "application/json"}, body
-      }, response => response.text().then(parseUnambiguousJson).catch(() => null), () => { documentAction.sent = true; });
+      }, response => response.text().then(parseUnambiguousJson).catch(() => null), () => { documentAction.sent = true; }, recovery?.verifyRoles);
       if (!workspaceCurrent(generation)) return;
       if (editing && [404, 409].includes(response.status)) {
         requireReview(id, "This revision is no longer current. Your draft stays here while you review the latest document.");
@@ -334,7 +340,7 @@ function openDocumentEditor(caller, record, hint) {
         }
         get("delete-document").disabled = checking;
         get("confirm-delete").disabled = busy || checking;
-        const locked = checking || state === "read";
+        const locked = checking || state === "read" || (recovery && state !== "submit");
         get("editor-heading").textContent = state === "read" ? "Review document" : "Edit document";
         draft.readOnly = locked;
         get("save-document").disabled = locked;

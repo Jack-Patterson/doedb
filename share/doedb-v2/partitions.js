@@ -138,7 +138,7 @@ async function loadPartition(caller, verifyRoles) {
       else {
         inspectDocument(record);
         if (caller) {
-          suspendPartitionRevisions = enableRevisions(record);
+          suspendPartitionRevisions = enableRevisions(record, verifyRoles);
           if (editableId(doc) && !db.startsWith("_")) {
             scope.append(link("Open this document in the database workspace for copy options",
               "?" + new URLSearchParams({db, doc})));
