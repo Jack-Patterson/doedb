@@ -9,7 +9,7 @@ function viewDesign(wire, design, name) {
   if (!object(body) || !uniqueMembers(body)) unsupported();
   const rev = firstMember(body, "_rev"), language = firstMember(body, "language");
   if (wire !== null && (firstMember(body, "_id") !== "s_design/" + design ||
-      typeof rev !== "string" || !/^s[1-9]\d*-[0-9a-f]+$/.test(rev))) unsupported();
+      typeof rev !== "string" || (!rev.startsWith("s") || !nativeRevision(rev.slice(1))))) unsupported();
   if (Object.keys(body).map(originalKey).some(k => k.startsWith("_") && !["_id", "_rev"].includes(k)) ||
       (language !== undefined && language !== "sjavascript")) unsupported();
   const options = firstMember(body, "options"), views = firstMember(body, "views");
@@ -187,9 +187,9 @@ function enableViewEditor(changed) {
         status.textContent = "View change rejected (HTTP " + code + "). " +
           (typeof reason === "string" ? reason.slice(0, 512) + " " : "") + "Read the current definition before another review.";
       } else {
-        const ack = JSON.parse(value);
-        if (code !== 201 || ack.ok !== true || ack.id !== "_design/" + design.value ||
-            typeof ack.rev !== "string" || !/^[1-9]\d*-[0-9a-f]+$/.test(ack.rev)) throw new Error();
+        const ack = parseUnambiguousJson(value);
+        if (code !== 201) throw new Error();
+        verifyRevisionAck(ack, "_design/" + design.value, snapshot.revision, response.headers.get("ETag"));
         sessionStorage.removeItem(receipt);
         pending = false;
         changed();

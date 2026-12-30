@@ -78,6 +78,124 @@ function firstMember(object, name) {
   return Object.entries(object).find(([key]) => originalKey(key) === name)?.[1];
 }
 
+// Inspect the protocol object at this level. Values stay in their lossless
+// representation, including any repeated names inside user documents or view keys.
+function protocolFields(record, include) {
+  if (!record || typeof record !== "object" || Array.isArray(record)) throw new Error("Invalid response object.");
+  const fields = Object.create(null);
+  for (const [key, value] of Object.entries(record)) {
+    const name = originalKey(key);
+    if (include && !include(name)) continue;
+    if (Object.hasOwn(fields, name)) throw new Error("Ambiguous response fields.");
+    fields[name] = value;
+  }
+  return fields;
+}
+
+function responseRows(wire) {
+  const {rows} = protocolFields(parseDocumentPage(wire));
+  if (!Array.isArray(rows)) throw new Error("Invalid response rows.");
+  return rows;
+}
+
+function rowId(row) {
+  if (typeof row.id !== "string" || !row.id.startsWith("s") || row.id.length === 1) {
+    throw new Error("Missing document ID.");
+  }
+  return row.id.slice(1);
+}
+
+// The native writer serializes a decimal generation. Historical revision IDs
+// may be arbitrary strings; parse_revid decodes hex only for 32-byte suffixes.
+function nativeRevision(revision) {
+  if (typeof revision !== "string") return false;
+  const split = revision.indexOf("-");
+  const generation = revision.slice(0, split);
+  if (split < 1 || !/^\+?\d+$/.test(generation)) return false;
+  const suffix = revision.slice(split + 1);
+  return /^\+?0+$/.test(generation) || suffix.length > 32 || new TextEncoder().encode(suffix).length !== 32 ||
+    /^[a-f0-9]{32}$/i.test(suffix);
+}
+
+function revisionPosition(rev) {
+  return BigInt(rev.slice(0, rev.indexOf("-")));
+}
+
+function verifyRevisionAck(ack, id, parent, etag) {
+  if (ack?.ok !== true || ack.id !== id || !nativeRevision(ack.rev) ||
+      (etag !== undefined && etag !== '"' + ack.rev + '"') || revisionPosition(ack.rev) < 1n ||
+      (parent && revisionPosition(ack.rev) !== revisionPosition(parent) + 1n)) throw new Error("Unconfirmed revision.");
+}
+
+function attachmentStubs(value) {
+  if (value === undefined) return Object.create(null);
+  const stubs = protocolFields(value);
+  for (const record of Object.values(stubs)) {
+    const fields = protocolFields(record);
+    const integer = token => typeof token === "string" && /^(0|[1-9]\d*)$/.test(token);
+    if (fields.stub !== true || fields.data !== undefined || fields.follows !== undefined ||
+        typeof fields.content_type !== "string" || !fields.content_type.startsWith("s") ||
+        !integer(fields.length) || !integer(fields.revpos) ||
+        (fields.digest !== undefined && (typeof fields.digest !== "string" ||
+          !/^smd5-[A-Za-z0-9+/]{22}==$/.test(fields.digest)))) throw new Error("Unsupported attachment metadata.");
+  }
+  return stubs;
+}
+
+function documentMetadata(record, id) {
+  const metadata = protocolFields(record, key =>
+    ["_id", "_rev", "_attachments", "_conflicts", "_deleted_conflicts", "_revs_info", "_deleted"].includes(key));
+  if (metadata._id !== "s" + id || typeof metadata._rev !== "string" ||
+      !metadata._rev.startsWith("s") || !nativeRevision(metadata._rev.slice(1)) ||
+      !Object.values(metadata).every(uniqueMembers)) throw new Error("Unexpected document metadata.");
+  attachmentStubs(metadata._attachments);
+  return metadata;
+}
+
+// The native ID B-tree and Fabric's ascending merge compare UTF-8 bytes.
+function compareIdBytes(a, b) {
+  const end = Math.min(a.length, b.length);
+  for (let i = 0; i < end; i++) if (a[i] !== b[i]) return a[i] - b[i];
+  return a.length - b.length;
+}
+
+function documentRows(wire, limit, start) {
+  const rows = responseRows(wire);
+  if (rows.length > limit) throw new Error("Unexpected page length.");
+  const encoder = new TextEncoder();
+  const lower = start == null ? null : encoder.encode(start);
+  let previous;
+  return rows.map(record => {
+    const row = protocolFields(record);
+    const id = rowId(row);
+    const value = protocolFields(row.value);
+    const bytes = encoder.encode(id);
+    if (row.key !== row.id || row.error !== undefined || /[\uD800-\uDFFF]/u.test(id) ||
+        value.deleted !== undefined || typeof value.rev !== "string" || !value.rev.startsWith("s") ||
+        !nativeRevision(value.rev.slice(1)) || (previous && compareIdBytes(previous, bytes) >= 0) ||
+        (!previous && lower && compareIdBytes(lower, bytes) > 0)) throw new Error("Unexpected live range row.");
+    previous = bytes;
+    return row;
+  });
+}
+
+function liveRowDocument(row, id) {
+  const meta = documentMetadata(row.doc, id);
+  const value = protocolFields(row.value);
+  if (row.id !== "s" + id || row.key !== row.id || value.rev !== meta._rev ||
+      value.deleted !== undefined || (meta._deleted !== undefined && meta._deleted !== false) || row.error !== undefined) throw new Error("Unexpected live row.");
+  return row.doc;
+}
+
+function selectedDocument(wire, id) {
+  const rows = responseRows(wire);
+  if (!rows.length) return null;
+  if (rows.length !== 1) throw new Error("Unexpected document selection.");
+  const row = protocolFields(rows[0]);
+  if (Object.keys(row).length === 2 && row.error === "snot_found" && row.key === "s" + id) return null;
+  return liveRowDocument(row, id);
+}
+
 function uniqueMembers(value) {
   if (!value || typeof value !== "object") return true;
   const keys = Object.keys(value);
@@ -226,7 +344,7 @@ async function readTimedJson(url, controller) {
         try { return await reply.text(); } finally { clearTimeout(timer); }
       }, () => { timer = setTimeout(() => controller.abort(), 5000); });
     if (response.status !== 200) throw Object.assign(new Error(), {status: response.status});
-    return JSON.parse(value);
+    return parseUnambiguousJson(value);
   } finally { clearTimeout(timer); }
 }
 
@@ -297,9 +415,9 @@ async function load(caller, sessionError, generation, report) {
         if (!workspaceCurrent(generation)) return;
         list(names);
       } else {
-        const page = await read(path + query);
+        const rows = documentRows(await read(path + query, true), pageSize + 1, start);
         if (!workspaceCurrent(generation)) return;
-        list(page.rows.map(row => row.id));
+        list(rows.map(rowId));
         if (doc === null) {
           enableDatabaseDetails();
           if (caller) {
@@ -335,9 +453,9 @@ async function load(caller, sessionError, generation, report) {
     }
     try {
       const selection = new URLSearchParams({key: JSON.stringify(doc), include_docs: "true"});
-      const rows = firstMember(parseDocumentPage(await read(path + selection, true)), "rows");
+      const wire = await read(path + selection, true);
       if (!workspaceCurrent(generation)) return;
-      const record = rows[0] && firstMember(rows[0], "doc");
+      const record = selectedDocument(wire, doc);
       if (!record && !receipt.hidden) {
         detailStatus.textContent = "No current document was returned.";
         return;

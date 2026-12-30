@@ -1,4 +1,5 @@
 """Run named view discovery and execution through V2 on a disposable database."""
+import json
 import os
 from pathlib import Path
 from urllib.parse import parse_qs, quote, urlsplit
@@ -22,9 +23,15 @@ evidence.mkdir(parents=True, exist_ok=True)
 
 
 def discover(page, button="discover-views", status=200):
+    control = page.locator("#" + button)
+    expect(control).to_be_visible()
+    expect(control).to_be_enabled()
+    control.focus()
+    expect(control).to_be_focused()
     with page.expect_response(lambda r: r.url.startswith(db_url + "/_design_docs?")) as answer:
-        page.locator("#" + button).press("Enter")
+        page.keyboard.press("Enter")
     assert answer.value.status == status
+    assert ("startkey" in parse_qs(urlsplit(answer.value.url).query)) == (button == "next-designs")
 
 
 def enter(page, user, password):
@@ -95,11 +102,41 @@ def exercise(browser, fixture):
     enter(page, member, os.environ["DOE_TEST_PASSWORD"])
     result, key, mode = (page.locator(s) for s in ("#view-results", "#view-key", "#view-mode"))
     status = page.locator("#view-status")
+    params = {"include_docs": "true", "key": json.dumps("_design/" + design)}
+    metadata = fixture.get(db_url + "/_design_docs", params=params).json()["rows"][0]
+    assert metadata["key"] == metadata["id"] == metadata["doc"]["_id"]
+    assert metadata["value"]["rev"] == metadata["doc"]["_rev"]
+    for changed in [{"key": "wrong"}, {"doc": None}, {"value": {}}, {"value": {"rev": "1-other"}}]:
+        page.route(db_url + "/_design_docs?*", lambda r: r.fulfill(json={"rows": [{**metadata, **changed}]}), times=1)
+        discover(page)
+        expect(status).to_contain_text("Could not read the view response.")
+        expect(page.locator("#named-view option")).to_have_count(0)
+    discover(page)
+    discover(page, "next-designs")
+    page.locator("#named-view").select_option(label=label)
     key.fill("{")
     page.locator("#run-view").press("Enter")
     expect(status).to_contain_text("valid JSON key")
     expect(key).to_be_focused()
     key.fill("")
+    for wire in [r'{"rows":[],"r\u006fws":[]}', r'{"rows":[{"id":"a","\u0069d":"b","key":1,"value":2}]}']:
+        page.route(view_url + "?*", lambda r: r.fulfill(content_type="application/json", body=wire), times=1)
+        run(page)
+        expect(status).to_contain_text("Could not read the view response.")
+        expect(result).to_be_empty()
+    for rows in [[{"key": 1, "value": 2}], [{"id": "", "key": 1, "value": 2}],
+                 [{"id": "a", "key": 1}], [{"id": "a", "key": 1, "value": 2}] * 51]:
+        page.route(view_url + "?*", lambda r: r.fulfill(json={"rows": rows}), times=1)
+        run(page)
+        expect(status).to_contain_text("Could not read the view response.")
+        expect(result).to_be_empty()
+    wire = '{"rows":[{"id":"mapped","key":{"x":1,"x":2},"value":{"v":-0,"v":9007199254740993}}]}'
+    page.route(view_url + "?*", lambda r: r.fulfill(content_type="application/json", body=wire), times=1)
+    run(page)
+    expect(result.locator("li")).to_have_count(1)
+    assert "".join(result.locator("li pre").inner_text().split()) == (
+        '{"id":"mapped","key":{"x":1,"x":2},"value":{"v":-0,"v":9007199254740993}}'
+    )
     capped = run(page)
     expect(result.locator("li")).to_have_count(50)
     expect(status).to_contain_text("More rows may match.")
@@ -114,6 +151,12 @@ def exercise(browser, fixture):
     page.locator("#views > summary").evaluate("el => el.scrollIntoView({block: 'start'})")
     page.screenshot(path=evidence / "views-desktop.png")
     mode.select_option("group")
+    page.route(view_url + "?*", lambda r: r.fulfill(json={"rows": [
+        {"key": None, "error": "reduce_overflow_error", "reason": "Synthetic reduce error"}]}), times=1)
+    run(page)
+    expect(status).to_contain_text("Server-reported row errors: 1")
+    expect(result.locator("li pre")).to_contain_text("reduce_overflow_error")
+    expect(result.get_by_role("link")).to_have_count(0)
     grouped = run(page)
     assert grouped.json()["rows"][0]["value"] == 9007199254740993
     expect(result.locator("li pre")).to_contain_text("9007199254740993")

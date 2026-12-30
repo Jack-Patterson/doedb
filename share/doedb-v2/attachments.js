@@ -47,7 +47,8 @@ function enableAttachments(record, caller) {
     if (response.status !== 200) throw new Error("Document read returned HTTP " + response.status + ".");
     const body = parseDocumentPage(value);
     if (active !== controller || !panel.open) throw new Error("Read canceled.");
-    if (firstMember(body, "_id") !== "s" + doc) throw new Error("Unexpected document response.");
+    const metadata = documentMetadata(body, doc);
+    if (metadata._deleted !== undefined && metadata._deleted !== false) throw new Error("Expected a live document.");
     return body;
   }
   const sameRevision = body => firstMember(body, "_rev") === "s" + revision;
@@ -165,7 +166,16 @@ function enableAttachments(record, caller) {
   field("confirm").onclick = () => run(async controller => {
     if (!proposal || sessionStorage.getItem(receipt) !== null) return;
     const {operation, source, name} = proposal;
-    if (!sameRevision(await fresh(controller))) throw new Error("The document revision changed. Nothing sent.");
+    const current = await fresh(controller);
+    if (!sameRevision(current)) throw new Error("The document revision changed. Nothing sent.");
+    const stubs = attachmentStubs(firstMember(current, "_attachments"));
+    if ((operation === "Upload") === Object.hasOwn(stubs, name)) throw new Error("Attachment inventory changed. Nothing sent.");
+    if (operation === "Upload") {
+      // The attachment PUT also replaces existing bytes. Check the exact name
+      // at the reviewed revision before offering it to the same native write.
+      const {response} = await workspaceRequest(endpoint(name), {method: "HEAD", signal: controller.signal});
+      if (response.status !== 404) throw new Error("Could not confirm an unused attachment name. Nothing sent.");
+    }
     const deleting = operation === "Remove";
     status.textContent = "Sending attachment change…";
     try {
@@ -179,8 +189,8 @@ function enableAttachments(record, caller) {
         return;
       }
       if (![200, 201].includes(response.status)) throw new Error();
-      const ack = JSON.parse(value);
-      if (ack.ok !== true || ack.id !== doc || typeof ack.rev !== "string" || ack.rev === revision) throw new Error();
+      const ack = parseUnambiguousJson(value);
+      verifyRevisionAck(ack, doc, revision);
       const current = await fresh(controller);
       if (firstMember(current, "_rev") !== "s" + ack.rev) throw new Error();
       sessionStorage.removeItem(receipt);

@@ -134,7 +134,7 @@ function enableDatabaseCreation(caller) {
       const {response, value: answer} = await workspaceRequest(path() + (partitioned ? "?partitioned=true" : ""), {
         method: "PUT", credentials: "same-origin", mode: "same-origin", redirect: "error", cache: "no-store",
         headers: {Accept: "application/json"}, signal: controller.signal
-      }, response => response.json(), () => { sessionStorage.setItem(receipt, name); sent = true; });
+      }, response => response.text().then(parseUnambiguousJson), () => { sessionStorage.setItem(receipt, name); sent = true; });
       if (!workspaceCurrent(generation)) return;
       if (response.status === 201 && answer?.ok === true) {
         available("Created " + name + ".");

@@ -76,6 +76,48 @@ def exercise(browser, fixture):
         expect(status).to_contain_text("Download started")
 
     login(member)
+    snapshot = current()
+    native_stub = snapshot["_attachments"][sibling]
+    assert native_stub["stub"] is True and native_stub["length"] == len(binary)
+    for overrides in [{"_attachments": v} for v in [False, None, [], {sibling: None},
+                      *[{sibling: {**native_stub, key: value}} for key, value in
+                        [("stub", False), ("length", "1"), ("revpos", None), ("content_type", 1), ("digest", 7)]]]] + [{"_deleted": True}]:
+        page.goto(entry)
+        page.route(docurl, lambda r: r.fulfill(json={**snapshot, **overrides}), times=1)
+        panel.locator("summary").click()
+        expect(get("reload")).to_be_visible()
+        for action in ["add", "replace", "remove", "confirm"]:
+            expect(get(action)).to_be_hidden()
+    assert not writes and rev() == snapshot["_rev"] and fixture.get(att(sibling)).body() == binary
+
+    # Even a well-formed inventory can omit a name. The revision-specific HEAD
+    # must block Upload when that attachment actually exists.
+    page.goto(entry)
+    page.route(docurl, lambda r: r.fulfill(json={**snapshot, "_attachments": {}}), times=2)
+    panel.locator("summary").click()
+    expect(get("revision")).to_contain_text(rev())
+    choose(sibling, b"must stay unsent")
+    review("add", sibling)
+    with page.expect_response(lambda r: r.request.method == "HEAD" and r.url == att(sibling) + "?rev=" + snapshot["_rev"]) as exists:
+        get("confirm").click()
+    assert exists.value.status == 200
+    expect(status).to_contain_text("Nothing sent")
+    assert not writes and rev() == snapshot["_rev"] and fixture.get(att(sibling)).body() == binary
+
+    page.goto(entry)
+    legacy = {**snapshot, "_attachments": {sibling: {k: v for k, v in native_stub.items() if k != "digest"}}}
+    page.route(docurl, lambda r: r.fulfill(json=legacy), times=1)
+    panel.locator("summary").click()
+    expect(get("revision")).to_contain_text(rev())
+    expect(get("meta")).to_contain_text(str(len(binary)) + " bytes")
+    expect(get("picker")).to_have_value(sibling)
+    assert not writes
+
+    empty = fixture.put(dburl + "/empty", data={}).json()
+    page.goto(base + "/_utils/v2/?" + urlencode({"db": db, "doc": "empty"}))
+    panel.locator("summary").click()
+    expect(get("revision")).to_contain_text(empty["rev"])
+    expect(get("meta")).to_contain_text("No attachments")
     open_panel()
     download()
     choose("oversize.bin", b"x" * (8 * 1024 * 1024 + 1))

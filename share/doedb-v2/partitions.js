@@ -114,14 +114,14 @@ async function loadPartition(caller) {
     return wire;
   }
   try {
-    const info = JSON.parse(await readScope(root));
+    const info = parseUnambiguousJson(await readScope(root));
     if (info.partition !== partition || info.db_name !== db) throw new Error();
     const query = new URLSearchParams({limit: pageSize + 1});
     const first = cursor ?? doc;
     if (first !== null) query.set("startkey", JSON.stringify(first));
     const path = root + "/_all_docs?";
-    const names = JSON.parse(await readScope(path + query)).rows.map(row => row.id);
-    if (names.length > pageSize + 1 || !names.every(inPartition)) throw new Error();
+    const names = documentRows(await readScope(path + query), pageSize + 1, first).map(rowId);
+    if (!names.every(inPartition)) throw new Error();
     list(names);
     if (names.length === 1) statusLine.textContent = "Showing 1 document.";
     if (!names.length && first === null) statusLine.textContent = "No live documents in this partition.";
@@ -135,10 +135,8 @@ async function loadPartition(caller) {
     if (doc === null) return;
     document.getElementById("detail-title").textContent = doc;
     const selection = new URLSearchParams({key: JSON.stringify(doc), include_docs: "true", limit: 1});
-    const rows = firstMember(parseDocumentPage(await readScope(path + selection)), "rows");
-    const record = rows[0] && firstMember(rows[0], "doc");
+    const record = selectedDocument(await readScope(path + selection), doc);
     if (!record) { detailStatus.textContent = "Document not found in this partition."; return; }
-    if (firstMember(record, "_id") !== "s" + doc) throw new Error();
     inspectDocument(record);
     if (caller) suspendPartitionRevisions = enableRevisions(record);
   } catch (error) {

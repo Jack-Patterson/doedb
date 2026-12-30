@@ -79,6 +79,11 @@ def check_document_hints(browser, fixture, base, evidence):
             page.locator("#close-editor").click()
             page.unroute("**/_doedb_capabilities/**", reply)
 
+        duplicate_hint = '{"version":1,"document_submission":"not_admitted","document_submission":"admitted"}'
+        page.route(endpoint, lambda r: r.fulfill(content_type="application/json", body=duplicate_hint), times=1)
+        page.reload()
+        expect(hint).to_contain_text("capability unavailable")
+
         def read_only(route):
             route.fulfill(json={"version": 1, "document_submission": "not_admitted"})
         page.route(endpoint, read_only)

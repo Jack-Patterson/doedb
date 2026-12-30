@@ -32,7 +32,7 @@ function showMatches(output, docs) {
     const ids = Object.entries(record).filter(([key]) => originalKey(key) === "_id");
     const id = ids.length === 1 && typeof ids[0][1] === "string" && ids[0][1].startsWith("s")
       ? ids[0][1].slice(1) : null;
-    if (id) item.append(link(id, route({db, doc: id})));
+    if (id && (partition === null || inPartition(id))) item.append(link(id, route({db, doc: id})));
     const pre = document.createElement("pre");
     pre.tabIndex = 0;
     pre.textContent = formatDocument(record);
@@ -144,22 +144,22 @@ function enableFind(panel, editor) {
         if (next) run.focus();
         return;
       }
-      const data = parseDocumentPage(wire);
-      const docs = firstMember(data, "docs");
-      if (!Array.isArray(docs)) throw new Error();
+      const {docs, warning, bookmark: token} = protocolFields(parseDocumentPage(wire));
+      const stringToken = value => typeof value === "string" && value.startsWith("s");
+      if (!Array.isArray(docs) || !docs.every(item => item && typeof item === "object" && !Array.isArray(item)) ||
+          (warning !== undefined && !stringToken(warning)) ||
+          (token !== undefined && token !== null && !stringToken(token))) throw new Error();
       output.replaceChildren();
       showMatches(output, docs);
       page++;
       if (!Object.hasOwn(query, "bookmark")) run.textContent = "Restart query";
       status.textContent = "Page " + page + " · " + docs.length + (docs.length === 1 ? " match." : " matches.");
-      const warning = firstMember(data, "warning");
       if (typeof warning === "string" && warning.startsWith("s")) {
         const note = document.createElement("p");
         note.textContent = warning.slice(1);
         output.prepend(note);
       }
       if (!next && typeof query.bookmark === "string") seen.add(query.bookmark);
-      const token = firstMember(data, "bookmark");
       bookmark = typeof token === "string" && token.startsWith("s") ? token.slice(1) : null;
       const finished = !docs.length || !bookmark || seen.has(bookmark) || docs.length < query.limit;
       more.hidden = finished || Boolean(query.skip);

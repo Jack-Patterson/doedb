@@ -307,6 +307,42 @@ with sync_playwright() as runtime:
     page.go_back()
     expect(output).to_have_text(json.dumps({"numbers": values}, indent=2))
 
+    # Only a single matching row and unambiguous native document metadata
+    # may supply a record to the inspector and its edit controls.
+    selected_url = fetched.value.url
+    row = json.loads(raw)["rows"][0]
+    document = json.dumps(row["doc"], ensure_ascii=False)
+    assert row["value"] == {"rev": row["doc"]["_rev"]}
+    rev = json.dumps(row["value"]["rev"])
+    good_value = '"value":{"rev":' + rev + '},'
+    def selected(value=good_value, body=document):
+        return '{"rows":[{"id":"precision","key":"precision",' + value + '"doc":' + body + '}]}'
+
+    for wire in [selected(body=document[:-1] + r',"_\u0069d":"elsewhere"}'),
+                 selected(body=document[:-1] + ',"_rev":"1-other"}'),
+                 selected(body=json.dumps({**row["doc"], "_id": "elsewhere"})),
+                 selected(""), selected('"value":null,'), selected('"value":{"rev":"1-other"},'),
+                 selected('"value":{"rev":' + rev + r',"r\u0065v":' + rev + '},'),
+                 selected(body="null"), '{"rows":[{"key":"precision","error":"not_found","doc":null}]}']:
+        page.route(selected_url, lambda r: r.fulfill(content_type="application/json", body=wire), times=1)
+        page.reload()
+        expect(page.locator("#detail-status")).to_contain_text("could not complete")
+        expect(output).to_have_count(0)
+        expect(page.locator("#edit-document")).to_be_hidden()
+    for missing in ['{"rows":[]}', '{"rows":[{"key":"precision","error":"not_found"}]}']:
+        page.route(selected_url, lambda r: r.fulfill(content_type="application/json", body=missing), times=1)
+        page.reload()
+        expect(page.locator("#detail-status")).to_contain_text("not found")
+        expect(page.locator("#edit-document")).to_be_hidden()
+    custom = selected(body=document[:-1] + ',"_access":{"rule":1,"rule":9007199254740993}}')
+    page.route(selected_url, lambda r: r.fulfill(content_type="application/json", body=custom), times=1)
+    page.reload()
+    page.locator("#field").select_option("_access")
+    expect(output).to_contain_text('"rule": 1,')
+    expect(output).to_contain_text('"rule": 9007199254740993')
+    page.locator("#field").select_option(label="Entire document")
+    page.reload()
+    expect(output).to_contain_text("9007199254740993")
     # A maintained wire fixture also exercises inputs normalized by some servers.
     duplicate_json = '{"9":1,"2":2,"x":{"3":0,"1":1,"dup":1,"dup":2},"x":4}'
     formatted = page.evaluate("wire => formatDocument(parseDocumentPage(wire))", duplicate_json)
@@ -321,6 +357,18 @@ with sync_playwright() as runtime:
     assert [key for key, _ in ordered if key in ("9", "2")] == ["9", "2"]
 
     open_database("project")
+    expect(page.locator("#results li")).to_have_count(30)
+    listing = base + "/project/_all_docs?limit=31"
+    for rows in [[{"id": "a", "key": "b"}], [{"id": "a", "key": "a"}] * 2,
+                 [{"id": str(n), "key": str(n)} for n in range(32)]]:
+        rows = [{**row, "value": {"rev": "1-native"}} for row in rows]
+        page.route(listing, lambda r: r.fulfill(json={"rows": rows}), times=1)
+        with page.expect_response(lambda response: response.url == listing) as reply:
+            page.reload()
+        assert reply.value.json() == {"rows": rows}
+        expect(page.locator("#status")).to_contain_text("could not complete")
+        expect(page.locator("#results li")).to_have_count(0)
+    page.reload()
     expect(page.locator("li")).to_have_count(30)
     page.get_by_role("link", name="field-note/06").click()
     expect(page.locator("li")).to_have_count(30)

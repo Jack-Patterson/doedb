@@ -23,13 +23,18 @@ evidence.mkdir(parents=True, exist_ok=True)
 
 
 def seed(f):
-    root = f.put(url, data={"original": True}).json()["rev"]
+    root = f.put(url, headers={"Content-Type": "application/json"},
+                 data='{"original":true,"_access":{"tag":1,"tag":9007199254740993}}').json()["rev"]
+    stored = f.get(url + "?rev=" + root).text()
+    assert '"_access"' in stored and "9007199254740993" in stored
+    print("Native historical _access member occurrences:", stored.count('"tag"'))
     children = []
     for digit, gone, large, payload in [("e", False, 9007199254740993, b"left\0"),
                                        ("a", False, -9007199254740993, b"right\xff"),
                                        ("c", True, 0, b"")]:
-        rev = "2-" + digit * 32
-        body = {"_id": doc, "_rev": rev, "_revisions": {"start": 2, "ids": [digit * 32, root.split("-")[1]]},
+        suffix = "archived.id" if digit == "a" else digit * 32
+        rev = "2-" + suffix
+        body = {"_id": doc, "_rev": rev, "_revisions": {"start": 2, "ids": [suffix, root.split("-")[1]]},
                 "reading": {"ordered": [large, None]}, "branch-" + digit: True}
         if gone:
             body["_deleted"] = True
@@ -41,6 +46,8 @@ def seed(f):
     meta = f.get(notes).json()
     winner, other, deleted = meta["_rev"], meta["_conflicts"][0], meta["_deleted_conflicts"][0]
     assert (winner, other, deleted) == tuple(row["_rev"] for row in children)
+    assert meta["_revs_info"] == [{"rev": winner, "status": "available"}, {"rev": root, "status": "available"}]
+    assert f.get(url + "?rev=" + deleted).json()["_deleted"] is True
     for rev, data in [(winner, b"left\0"), (other, b"right\xff")]:
         assert f.get(url + "/reading.html?rev=" + rev).body() == data
     return winner, other, deleted, root
@@ -77,6 +84,27 @@ def exercise(browser, fixture, revisions):
 
     login(member)
     open_panel()
+    snapshot = fixture.get(notes).json()
+    for malformed in [{"_conflicts": other}, {"_deleted_conflicts": None}, {"_conflicts": ["bad"]},
+                      {"_revs_info": {}}, {"_revs_info": []}, {"_revs_info": [{"rev": winner, "status": "invented"}]},
+                      {"_revs_info": snapshot["_revs_info"] + [{"rev": root, "status": "missing"}]},
+                      {"_deleted_conflicts": [other]}]:
+        page.route(notes, lambda r: r.fulfill(json={**snapshot, **malformed}), times=1)
+        g("refresh").click()
+        expect(g("status")).to_contain_text("Refresh the list")
+        expect(g("choices")).to_be_hidden()
+        expect(g("inventory")).to_be_empty()
+    for history in [None, [snapshot["_revs_info"][0], {"rev": "0-skipped", "status": "missing"}],
+                    [snapshot["_revs_info"][0], {"rev": "2-peer", "status": "deleted"}]]:
+        wire = {k: v for k, v in snapshot.items() if k != "_revs_info"}
+        if history is not None:
+            wire["_revs_info"] = history
+        page.route(notes, lambda r: r.fulfill(json=wire), times=1)
+        g("refresh").click()
+        expect(g("status")).to_contain_text("Refresh the list")
+        expect(g("choices")).to_be_hidden()
+    g("refresh").click()
+    expect(g("inventory")).to_contain_text("4 of 4")
     opts = g("right").locator("option").all_text_contents()
     assert any("Live conflict" in o for o in opts) and any("Deleted leaf" in o for o in opts)
     assert any(root in o and "available" in o for o in opts)

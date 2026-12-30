@@ -110,6 +110,16 @@ def exercise(browser, fixture, reader_granted):
     expect(status).to_contain_text("Could not read query results.")
     expect(output).to_be_empty()
     assert "fixture-note" not in status.inner_text()
+    for wire in ['{"docs":[null]}', '{"docs":[[]]}', '{"docs":[42]}', '{"docs":[],"warning":false}',
+                 '{"docs":[],"bookmark":1}', r'{"docs":[{"_id":"ambiguous"}],"d\u006fcs":[]}',
+                 r'{"docs":[{"sample":1}],"bookmark":"first","book\u006dark":"last"}']:
+        result(wire)
+        expect(status).to_contain_text("Could not read query results.")
+        expect(output).to_be_empty()
+        expect(more).to_be_hidden()
+    result('{"docs":[{"_id":"first","_id":"second","x":1,"x":2}]}')
+    expect(output.locator("pre")).to_contain_text('"second"')
+    expect(matches).to_have_count(0)
     # JSON whitespace and escaped member names are valid. Duplicate members and
     # numeric spellings must survive even though native JSON.parse normalizes them.
     result('{"docs":[{\r\n' + r'"雪\u0031":[-0,1.20E+09,-9007199254740993],"雪1":9007199254740993}]}')

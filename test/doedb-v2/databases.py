@@ -1,4 +1,5 @@
 """Exercise catalog, known-name access and native database creation on a disposable fork."""
+import json
 import os
 from pathlib import Path
 from urllib.parse import quote
@@ -258,6 +259,11 @@ def exercise(browser, fixture):
     expect(message).to_contain_text("Could not verify")
     expect(button("Create database")).to_be_hidden()
     page.unroute(endpoint(lost))
+    duplicate_name = '{"db_name":"other","db_name":' + json.dumps(lost) + '}'
+    page.route(endpoint(lost), lambda r: r.fulfill(content_type="application/json", body=duplicate_name), times=1)
+    button("Check current database").click()
+    expect(message).to_contain_text("Could not verify")
+    expect(button("Create database")).to_be_hidden()
     with page.expect_response(lambda r: r.url == endpoint(lost) and r.request.method == "GET"):
         button("Check current database").click()
     expect(message).to_contain_text("currently exists")
