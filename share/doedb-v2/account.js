@@ -14,28 +14,29 @@ function workspaceCurrent(generation = workspaceGeneration) {
 // session transport itself uses an unguarded request. Local cancellation is
 // different from a failed identity check: canceling a panel need not retire it.
 let workspaceCaller, documentDrafts = () => [], viewDrafts = () => [];
-async function verifyWorkspaceCaller(generation, signal) {
+async function verifyWorkspaceCaller(generation, signal, validate) {
   function current() { return workspaceCurrent(generation) && !signal?.aborted; }
   if (!current()) throw new Error("Request canceled.");
   const check = new AbortController();
   const abort = () => check.abort();
   signal?.addEventListener("abort", abort, {once: true});
-  let name;
-  try { name = await sessionName(check); } catch { /* unverified */ }
+  let report;
+  try { report = await sessionReport(check); } catch { /* unverified */ }
   finally { signal?.removeEventListener("abort", abort); }
   if (!current()) throw new Error("Request canceled.");
-  if (name === undefined || workspaceCaller !== name) {
-    window.dispatchEvent(new CustomEvent("doedb-request-retired", {detail: name === undefined ?
+  if (!report || workspaceCaller !== report.name) {
+    window.dispatchEvent(new CustomEvent("doedb-request-retired", {detail: !report ?
       "Could not verify the signed-in account." : "The signed-in account changed."}));
     throw new Error("The workspace account could not be verified.");
   }
+  validate?.(report);
 }
 
 // Consume the body inside the boundary, including bounded streaming decoders.
 // Native denial bodies and failure callbacks get the same final caller check.
-async function workspaceRequest(url, options, consume = response => response.text(), beforeSend) {
+async function workspaceRequest(url, options, consume = response => response.text(), beforeSend, validate) {
   const generation = workspaceGeneration;
-  await verifyWorkspaceCaller(generation, options.signal);
+  await verifyWorkspaceCaller(generation, options.signal, validate);
   if (!workspaceCurrent(generation) || options.signal?.aborted) throw new Error("Request canceled.");
   beforeSend?.();
   try {
@@ -46,7 +47,7 @@ async function workspaceRequest(url, options, consume = response => response.tex
   } finally {
     // A transport timeout may still need to show an uncertain write outcome.
     // Verify with an independent timeout before releasing that outcome.
-    await verifyWorkspaceCaller(generation);
+    await verifyWorkspaceCaller(generation, undefined, validate);
   }
 }
 
@@ -161,8 +162,8 @@ function enableWorkspaceAccount() {
     check = c;
     coverWorkspace(true);
     recovery.replaceChildren();
-    let name, error;
-    try { name = await sessionName(c); } catch (err) { error = err; }
+    let name, report, error;
+    try { report = await sessionReport(c); name = report.name; } catch (err) { error = err; }
     if (check !== c || document.hidden) return;
     suspended = false;
     if (!started && partitionClosed) { location.reload(); return; }
@@ -181,7 +182,7 @@ function enableWorkspaceAccount() {
     caller = workspaceCaller = name;
     open.disabled = false;
     started = loading = true;
-    try { await load(caller, error, workspaceGeneration); }
+    try { await load(caller, error, workspaceGeneration, report); }
     finally { loading = false; }
   }
   window.addEventListener("pagehide", event => { cached = event.persisted; suspend(true); }, true);

@@ -81,6 +81,13 @@ function uniqueMembers(value) {
   return new Set(keys.map(originalKey)).size === keys.length && Object.values(value).every(uniqueMembers);
 }
 
+function parseUnambiguousJson(text) {
+  try {
+    if (uniqueMembers(parseDocumentPage(text))) return JSON.parse(text);
+  } catch { /* Never echo native response content. */ }
+  throw new Error("Invalid or ambiguous server response.");
+}
+
 function formatDocument(value, indent = 2) {
   return JSON.stringify(value, null, indent).replace(jsonTokens, (token, keySuffix) => {
     if (keySuffix) return '"' + originalKey(token);
@@ -227,14 +234,23 @@ async function sessionReport(controller) {
     const response = await fetch("../../_session", {credentials: "same-origin", mode: "same-origin", cache: "no-store",
       redirect: "error", headers: {Accept: "application/json"}, signal: controller.signal});
     if (response.status !== 200) throw Object.assign(new Error(), {status: response.status});
-    report = await response.json();
+    report = parseUnambiguousJson(await boundedJsonText(response));
     if (controller.signal.aborted) throw new Error();
   } finally { clearTimeout(timer); }
   const ctx = report?.userCtx;
   if (report?.ok !== true || !ctx || !Array.isArray(ctx.roles) ||
       !ctx.roles.every(role => typeof role === "string") ||
       !(ctx.name === null || (typeof ctx.name === "string" && ctx.name.length))) throw new Error();
-  return {name: ctx.name, roles: ctx.roles, method: report.info?.authenticated};
+  // Native optional fields are omitted when undefined; only a guest name is null.
+  // Keep unknown authentication handler names for external providers.
+  const info = report.info;
+  const text = value => typeof value === "string" && value.trim().length > 0;
+  if (info !== undefined && (!info || typeof info !== "object" || Array.isArray(info) ||
+      (info.authenticated !== undefined && !text(info.authenticated)) ||
+      (info.authentication_db !== undefined && !text(info.authentication_db)) ||
+      (info.authentication_handlers !== undefined &&
+       !(Array.isArray(info.authentication_handlers) && info.authentication_handlers.every(text))))) throw new Error();
+  return {name: ctx.name, roles: ctx.roles, method: info?.authenticated, authDb: info?.authentication_db};
 }
 
 async function sessionName(controller) {
@@ -243,7 +259,7 @@ async function sessionName(controller) {
 
 let guest = false;
 
-async function load(caller, sessionError, generation) {
+async function load(caller, sessionError, generation, report) {
   guest = caller === null || sessionError?.status === 401;
   document.querySelector("#identity").textContent = sessionError ? "Session details unavailable" :
     guest ? "Browsing as a guest" : "Signed in as " + caller;
@@ -252,7 +268,10 @@ async function load(caller, sessionError, generation) {
     signin.hidden = false;
     return;
   }
-  if (catalog && caller && partition === null) enableDatabaseCreation(caller);
+  if (catalog && caller && partition === null) {
+    enableDatabaseCreation(caller);
+    if (report.roles.includes("_admin")) enableUserDirectory(caller, report);
+  }
   if (!catalog && !routableDatabase(db)) {
     statusLine.textContent = "Invalid database name.";
     return;

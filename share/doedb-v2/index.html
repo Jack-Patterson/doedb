@@ -9,6 +9,7 @@
 <script defer src="account.js"></script>
 <script defer src="partitions.js"></script>
 <script defer src="security.js"></script>
+<script defer src="users.js"></script>
 <script defer src="databases.js"></script>
 <script defer src="maintenance.js"></script>
 <script defer src="indexes.js"></script>
@@ -47,6 +48,32 @@
 </div>
 <button type="button" id="read-db" hidden>Check current database</button>
 </div>
+<template id="users-template">
+<details id="user-directory">
+<summary>Ordinary accounts</summary>
+<p>Browse account document names or create an account on this server. Database access depends on its security settings.</p>
+<p id="users-status" role="status"></p>
+<div id="users-tools" hidden>
+<button type="button" id="users-refresh">Refresh names</button>
+<ul id="users-names" aria-label="Account document names"></ul>
+<button type="button" id="users-next" hidden>Next names</button>
+<button type="button" id="users-start">New ordinary account</button>
+</div>
+<div id="users-edit" hidden>
+<label>Account name<input id="users-name" maxlength="160" autocomplete="off" spellcheck="false" autocapitalize="none"></label>
+<label>Application roles (optional, comma-separated)<input id="users-roles" maxlength="512" autocomplete="off" spellcheck="false"></label>
+<button type="button" id="users-review">Review account</button>
+</div>
+<div id="users-confirm" hidden>
+<p id="users-target"></p>
+<label>New account password<input id="users-password" type="password" maxlength="1024" autocomplete="new-password"></label>
+<button type="button" id="users-send">Confirm creation</button>
+</div>
+<button type="button" id="users-cancel" hidden>Cancel</button>
+<button type="button" id="users-check" hidden>Check previous creation</button>
+<button type="button" id="users-dismiss" hidden>Acknowledge observation</button>
+</details>
+</template>
 <details id="db-info" hidden><summary>Database details</summary><p aria-live="polite"></p><form class="partition-picker" hidden><label>Open a partition by ID<input required autocomplete="off" autocapitalize="none" spellcheck="false"></label><button type="submit">Open partition</button></form></details>
 <details id="maintenance" hidden>
 <summary>Database maintenance</summary>

@@ -22,7 +22,7 @@ The existing /_utils/ entry serves Fauxton. DoeDB pins v1.3.6 in rebar.config.sc
 
 ## Remaining parity priorities
 
-1. Account and database permission management. V2 supports database permission inspection. Database security editing, account creation, user/role assignment and password changes remain gaps.
+1. Account and database permission management. V2 supports database permission inspection. Server administrators can list and create ordinary accounts on supported standalone installations. Editing database security, changing existing roles and changing passwords remain gaps.
 2. Document and query workflows. V2 covers ordinary document CRUD, Mango find/explain, JSON index creation, partition browsing and named views in either scope. V2 compares reported revision bodies and attachment stubs. Use classic for conflict resolution, custom reducers and broader design-document editing.
 3. Server operations. Replication jobs, active tasks, view cleanup, cluster setup/configuration and CORS remain classic workflows.
 
@@ -258,3 +258,15 @@ Run `python test/doedb-v2/account.py` with the existing disposable release crede
 
 
 Protected workspace requests check the entry account immediately before the native request and after reading its response body. This applies to directory and document reads, both query scopes, design and index lists, revision and attachment reads, permissions, and mutations. A changed or unverifiable caller retires the workspace. Choose **Return to workspace** for a fresh load. Index creation records a per-tab receipt for the database and submitting account immediately before POST. If the acknowledgement arrives under another account, the original account can read its inventory and acknowledge the pending outcome. Older unowned pending flags still require explicit review. These checks compare native session names. Separate HTTP requests cannot bind a cookie atomically, detect an intervening switch away and back to the same name, or replace server authorization.
+
+## Ordinary accounts
+
+On the database landing page, a named server administrator can open **Ordinary accounts**. The directory reads only IDs in the user-document prefix, 20 per page plus one lookahead, without requesting document bodies. Refresh starts at the beginning. Changes between pages can affect the list.
+
+V2 checks the native session, the single-node membership report, and both native ports’ authentication database settings. When the clustered-port setting is absent from the session, V2 accepts the fork’s built-in default only after matching its specific missing-configuration response and checking the node-local setting. This panel supports cookie or Basic authentication and the canonical `_users` database. The session read is limited to 256 KiB decoded and rejects repeated JSON members, including escaped spellings of the same key. When present, session info must be an object, its method and database must be strings, and its handler list must contain strings. Native user-role arrays can contain repeated strings. The two membership lists must contain the same single name, in supported Erlang name@host form, and match the local node’s own reported name. Other configurations use classic. Native `couch_server:maybe_add_sys_db_callbacks/2` recognizes the `_users` suffix independently of the configurable suffix. `couch_users_db:before_doc_update/3` handles password storage. Classic's administrator form instead sets node configuration.
+
+In a secure browser context, choose **New ordinary account**, review the exact name and initial application roles, enter a password, and confirm. V2 checks the target document and configured administrator name with HEAD. It sends one new user document with no revision and never writes node configuration. The server checks each request. The checks and write are separate requests, so a simultaneous account, topology or configuration change cannot be ruled out. Hiding or closing the panel clears the password. No password is included in a URL, draft, receipt or directory response.
+
+An uncertain or non-successful submission keeps a tab-local receipt containing the submitting account, database and target name. Check the current document's existence and acknowledge the observation before another creation. Existence cannot establish who created it, which credentials work, or whether an earlier request is still pending. Use classic or your administrator's native tools for existing account changes, external identity providers and clustered installations.
+
+Run `python test/doedb-v2/users.py` with the disposable release and standalone reader fixtures used by the maintenance suite.
