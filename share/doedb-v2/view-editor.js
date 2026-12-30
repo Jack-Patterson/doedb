@@ -2,7 +2,10 @@
 
 // Values come from the lossless document parser. Encoded keys retain order,
 // including integer-looking names. Only the selected definition is changed.
-function viewDesign(wire, design, name) {
+function customReducerSource(source) {
+  return typeof source === "string" && source.length <= 16384 && /^\s*function\s*\(/u.test(source);
+}
+function viewDesign(wire, design, name, reducerOnly = false) {
   const body = wire === null ? parseDocumentPage('{"language":"javascript","views":{}}') : parseDocumentPage(wire);
   const object = value => value !== null && typeof value === "object" && !Array.isArray(value);
   function unsupported() { throw new Error("Unsupported design or view shape. Inspect this target in classic."); }
@@ -23,7 +26,9 @@ function viewDesign(wire, design, name) {
   if (key !== undefined && (!object(view) || Object.keys(view).some(k => !["map", "reduce"].includes(originalKey(k))))) unsupported();
   const map = view && firstMember(view, "map"), reduce = view && firstMember(view, "reduce");
   if (view && (typeof map !== "string" || !map.startsWith("s") || !map.slice(1).trim() || map.length > 16385 ||
-      ![undefined, "s_count", "s_sum", "s_stats"].includes(reduce))) unsupported();
+      (reducerOnly ? typeof reduce !== "string" || !reduce.startsWith("s") || !customReducerSource(reduce.slice(1)) :
+        ![undefined, "s_count", "s_sum", "s_stats"].includes(reduce)))) unsupported();
+  if (reducerOnly && (!view || !rev || name === "lib")) unsupported();
   const viewsKey = Object.keys(body).find(k => originalKey(k) === "views");
   function writeViews(updated) { return formatDocument({...body, [viewsKey]: updated}, 0); }
   return {
@@ -36,6 +41,11 @@ function viewDesign(wire, design, name) {
       // Make a copy so cancel/re-review never changes the loaded baseline.
       const updated = {...views, [key ?? "knew:" + name]: definition};
       return writeViews(updated);
+    },
+    withReducer(source) {
+      if (!reducerOnly || !customReducerSource(source)) unsupported();
+      const reduceKey = Object.keys(view).find(k => originalKey(k) === "reduce");
+      return writeViews({...views, [key]: {...view, [reduceKey]: "s" + source}});
     },
     withoutView() {
       if (key === undefined || !rev || name === "lib") unsupported();
@@ -51,21 +61,33 @@ function enableViewEditor(changed, verifyRoles) {
   const panel = el("panel"), design = el("design"), name = el("name"), map = el("map"), reduce = el("reduce");
   const status = el("status"), current = el("current"), receipt = "doedb.v2.view:" + JSON.stringify([workspaceCaller, db]);
   let phase = "target", active, snapshot, approved, fresh, pending = false;
+  const custom = el("custom");
+  let reducerOnly = false, selectedRevision;
   panel.hidden = false;
   function display() {
     const busy = !!active;
-    design.readOnly = name.readOnly = pending || busy || phase !== "target";
+    design.readOnly = name.readOnly = reducerOnly || pending || busy || phase !== "target";
     el("load").hidden = !["target", "reconcile"].includes(phase);
     el("load").disabled = busy;
     el("load").textContent = phase === "reconcile" ? "Read current definition" : "Read target";
-    el("fields").hidden = !snapshot;
+    const copyOnly = reducerOnly && phase === "reconcile" && !snapshot && !!custom.value;
+    el("fields").hidden = (!snapshot && !copyOnly) || (reducerOnly && phase === "confirm");
+    el("map-label").hidden = map.hidden = reducerOnly;
     map.readOnly = reduce.disabled = phase !== "edit" || busy || !!snapshot?.attached;
-    el("review").hidden = phase !== "edit" || !!snapshot?.attached;
+    map.readOnly ||= reducerOnly;
+    el("reduce-label").hidden = reduce.hidden = reducerOnly;
+    el("custom-label").hidden = custom.hidden = !reducerOnly;
+    custom.readOnly = phase !== "edit" || busy;
+    el("review").hidden = phase !== "edit" || (!reducerOnly && !!snapshot?.attached);
+    el("comparison").hidden = !approved?.reducer || phase !== "confirm";
+    if (el("comparison").hidden) {
+      el("old").textContent = el("new").textContent = "";
+    }
     el("remove").disabled = busy;
-    el("remove").hidden = phase !== "edit" || snapshot?.map === undefined;
+    el("remove").hidden = reducerOnly || phase !== "edit" || snapshot?.map === undefined;
     el("removal").hidden = !approved?.removal || phase !== "confirm";
     if (el("removal").hidden) el("removal-target").replaceChildren();
-    el("confirm").textContent = approved?.removal ? "Confirm view removal" : "Confirm view change";
+    el("confirm").textContent = approved?.removal ? "Confirm view removal" : reducerOnly ? "Confirm reducer change" : "Confirm view change";
     el("confirm").hidden = el("back").hidden = phase !== "confirm";
     el("confirm").disabled = el("back").disabled = busy;
     el("accept").hidden = !fresh || phase !== "reconcile";
@@ -73,7 +95,9 @@ function enableViewEditor(changed, verifyRoles) {
     el("reset").hidden = pending || !["edit", "reconcile"].includes(phase) || busy;
   }
   function reset() {
-    approved = snapshot = fresh = null;
+    approved = snapshot = fresh = selectedRevision = null;
+    reducerOnly = false;
+    custom.value = "";
     current.hidden = true;
     current.textContent = map.value = reduce.value = status.textContent = "";
     phase = "target";
@@ -85,6 +109,7 @@ function enableViewEditor(changed, verifyRoles) {
       pending = target !== null;
       if (pending) {
         [design.value, name.value] = target;
+        reducerOnly = target[2] === "reduce";
         phase = "reconcile";
         status.textContent = (target[2] === "remove" ? "A previous view removal" : "A previous view change") + " may have committed. Read this target and review its current definition.";
       }
@@ -97,23 +122,25 @@ function enableViewEditor(changed, verifyRoles) {
   function edit(state) {
     map.value = state.map ?? "";
     // The textarea normalizes CRLF and CR. Keep both the native and displayed text.
-    snapshot = {...state, displayedMap: map.value};
+    custom.value = reducerOnly ? state.reduce : "";
+    snapshot = {...state, displayedMap: map.value, displayedReducer: custom.value};
     reduce.value = state.reduce;
     current.hidden = true;
     current.textContent = "";
     approved = fresh = null;
     phase = "edit";
     status.textContent = (state.revision ? "Loaded revision " + state.revision : "New design document") +
-      " · " + state.scope + ". " + (state.attached ? "Unsupported for map or reduce editing with attachments. " +
+      " · " + state.scope + ". " + (reducerOnly ? "Edit only the saved JavaScript reducer." : state.attached ? "Unsupported for map or reduce editing with attachments. " +
         (state.map === undefined ? "No such view on this revision." : "You can review removal of this saved view.") :
         state.map === undefined ? (state.revision ? "No such view on this revision. " : "") + "Add a named view." : "Edit or remove the selected view.");
     display();
-    map.focus();
+    (reducerOnly ? custom : map).focus();
   }
   function dirty() {
-    return snapshot && (map.value !== snapshot.displayedMap || reduce.value !== snapshot.reduce);
+    if (reducerOnly && !snapshot) return !!custom.value;
+    return snapshot && (reducerOnly ? custom.value !== snapshot.displayedReducer : map.value !== snapshot.displayedMap || reduce.value !== snapshot.reduce);
   }
-  viewDrafts = () => dirty() ? [design, name, map, reduce] : [];
+  viewDrafts = () => dirty() ? [design, name, ...(reducerOnly ? [custom] : [map, reduce])] : [];
   function abandon() {
     if (active || pending || (dirty() && !window.confirm("Discard the current view draft?"))) return false;
     reset();
@@ -142,17 +169,32 @@ function enableViewEditor(changed, verifyRoles) {
       const error = response.status === 404 ? parseUnambiguousJson(value) : null;
       const missing = error?.error === "not_found" && error.reason === "missing";
       if (!missing && response.status !== 200) throw new Error("Cannot read this design (HTTP " + response.status + ").");
-      const state = viewDesign(missing ? null : value, design.value, name.value);
+      let state;
+      if (reducerOnly && phase === "reconcile") {
+        if (missing) state = {unavailable: true};
+        else {
+          const meta = documentMetadata(parseDocumentPage(value), "_design/" + design.value);
+          try { state = viewDesign(value, design.value, name.value, true); }
+          catch { state = {revision: meta._rev.slice(1), unavailable: true}; }
+        }
+      } else state = viewDesign(missing ? null : value, design.value, name.value, reducerOnly);
+      if (phase === "target" && reducerOnly && state.revision !== selectedRevision) {
+        throw new Error("The inspected revision is no longer the winner. List designs and inspect the current revision.");
+      }
       if (phase === "reconcile") {
         fresh = state;
-        current.textContent = state.revision ? "Revision " + state.revision + " · " + state.scope + "\n" +
+        current.textContent = state.unavailable ? (state.revision ?
+          "Revision " + state.revision + " does not offer an editable reducer." : "Design currently missing. A request may still be in flight.") : state.revision ? "Revision " + state.revision + " · " + state.scope + "\n" +
           (state.map === undefined ? "No such view on this revision." : state.map + "\nReduce: " + (state.reduce || "none")) :
           "Design currently missing. A previous request may still be in flight.";
         current.hidden = false;
         status.textContent = "Check the server’s current definition before replacing your draft.";
       } else edit(state);
     } catch (e) {
-      if (active === c) status.textContent = e.message || "Could not read the design.";
+      if (active === c) {
+        if (reducerOnly && phase === "target") reset();
+        status.textContent = e.message || "Could not read the design.";
+      }
     } finally { clearTimeout(timer); finish(c); }
   }
   el("load").onclick = inspect;
@@ -164,12 +206,31 @@ function enableViewEditor(changed, verifyRoles) {
       if (active !== c) return;
       sessionStorage.removeItem(receipt);
       pending = false;
-      edit(fresh);
+      if (fresh.unavailable) reset(); else edit(fresh);
     } catch { if (active === c) status.textContent = "Could not acknowledge this review."; }
     finally { finish(c); }
   };
   el("review").onclick = () => {
-    if (phase !== "edit" || active || snapshot.attached) return;
+    if (phase !== "edit" || active) return;
+    if (reducerOnly) {
+      if (!dirty() || !customReducerSource(custom.value)) {
+        status.textContent = "Enter a changed JavaScript function expression of at most 16,384 characters.";
+        return;
+      }
+      const body = snapshot.withReducer(custom.value);
+      if (new TextEncoder().encode(body).length > 256 * 1024) {
+        status.textContent = "Design exceeds 256 KiB. Use classic."; return;
+      }
+      approved = {body, reducer: custom.value};
+      phase = "confirm";
+      el("old").textContent = snapshot.reduce;
+      el("new").textContent = approved.reducer;
+      status.textContent = "Review reducer for " + db + " / _design/" + design.value + " / " + name.value +
+        " · revision " + snapshot.revision + " · " + snapshot.scope + ".";
+      display(); el("back").focus();
+      return;
+    }
+    if (snapshot.attached) return;
     if (!dirty() || !map.value.trim() || map.value.length > 16384) {
       status.textContent = "Enter a changed definition with a nonempty map of at most 16,384 characters."; return;
     }
@@ -184,7 +245,7 @@ function enableViewEditor(changed, verifyRoles) {
     el("back").focus();
   };
   el("remove").onclick = () => {
-    if (phase !== "edit" || active || snapshot.map === undefined) return;
+    if (reducerOnly || phase !== "edit" || active || snapshot.map === undefined) return;
     if (dirty()) {
       status.textContent = "Save your edits or discard the draft and read the saved view before reviewing removal.";
       return;
@@ -206,28 +267,28 @@ function enableViewEditor(changed, verifyRoles) {
     display();
     el("back").focus();
   };
-  el("back").onclick = () => { if (!active) { approved = null; phase = "edit"; status.textContent = ""; display(); map.focus(); } };
+  el("back").onclick = () => { if (!active) { approved = null; phase = "edit"; status.textContent = ""; display(); (reducerOnly ? custom : map).focus(); } };
   el("confirm").onclick = async () => {
     if (phase !== "confirm" || active || !approved) return;
     const c = begin(), timer = setTimeout(() => c.abort(), 30000);
     let sent = false, code;
     const change = approved;
     try {
-      if (change.removal) {
+      if (change.removal || change.reducer) {
         // Re-read the live winner including its conflicts and stubs. A normal
         // revision-checked PUT below still handles a subsequent winning edit.
         const check = await readDesign(c);
         if (active !== c) return;
-        const live = check.response.status === 200 && viewDesign(check.value, design.value, name.value);
+        const live = check.response.status === 200 && viewDesign(check.value, design.value, name.value, reducerOnly);
         if (!live || live.revision !== snapshot.revision || live.map !== snapshot.map ||
-            live.reduce !== snapshot.reduce || live.withoutView() !== change.body) {
+            live.reduce !== snapshot.reduce || (change.reducer ? live.withReducer(change.reducer) : live.withoutView()) !== change.body) {
           changed();
           if ([401, 403].includes(check.response.status)) {
             snapshot = null;
             map.value = reduce.value = "";
           }
           phase = "reconcile";
-          status.textContent = "Removal was not sent. The design changed or cannot be read (HTTP " +
+          status.textContent = (change.reducer ? "Reducer change" : "Removal") + " was not sent. The design changed or cannot be read (HTTP " +
             check.response.status + "). Read the current definition.";
           return;
         }
@@ -235,8 +296,8 @@ function enableViewEditor(changed, verifyRoles) {
       const {response, value} = await workspaceRequest(endpoint(), {method: "PUT", signal: c.signal,
         headers: {"Content-Type": "application/json"}, body: change.body}, boundedJsonText, () => {
         if (active !== c || !panel.open || !document.getElementById("views").open) throw new Error();
-        if (change.removal) changed();
-        sessionStorage.setItem(receipt, JSON.stringify(change.removal ?
+        if (change.removal || change.reducer) changed();
+        sessionStorage.setItem(receipt, JSON.stringify(change.reducer ? [design.value, name.value, "reduce", snapshot.revision] : change.removal ?
           [design.value, name.value, "remove"] : [design.value, name.value]));
         pending = sent = true;
       }, verifyRoles);
@@ -246,8 +307,12 @@ function enableViewEditor(changed, verifyRoles) {
         sessionStorage.removeItem(receipt);
         pending = false;
         phase = "reconcile";
+        if (change.reducer && [401, 403].includes(code)) {
+          snapshot = null;
+          map.value = reduce.value = "";
+        }
         let reason;
-        try { reason = JSON.parse(value).reason; } catch { /* Non-JSON proxy reply. */ }
+        try { if (!change.reducer) reason = JSON.parse(value).reason; } catch { /* Non-JSON proxy reply. */ }
         status.textContent = "View change rejected (HTTP " + code + "). " +
           (typeof reason === "string" ? reason.slice(0, 512) + " " : "") + "Read the current definition before another review.";
       } else {
@@ -263,9 +328,10 @@ function enableViewEditor(changed, verifyRoles) {
       }
     } catch {
       if (active === c) {
-        phase = sent || change.removal ? "reconcile" : "blocked";
+        phase = sent || change.removal || change.reducer ? "reconcile" : "blocked";
         status.textContent = sent ? "Outcome unconfirmed" + (code ? " (HTTP " + code + ")" : "") +
-          ". Read the current definition. No automatic retry." : change.removal ?
+          ". Read the current definition. No automatic retry." : change.reducer ?
+          "Reducer change was not sent. Check the current design for changes or conflicts." : change.removal ?
           "Removal was not sent. Read the current design before another review." : "Change was not sent. This tab could not prepare the request.";
       }
     } finally { clearTimeout(timer); if (active === c) approved = null; finish(c); }
@@ -295,9 +361,13 @@ function enableViewEditor(changed, verifyRoles) {
   });
   window.addEventListener("doedb-workspace-resume", restore);
   restore();
-  return (d, v) => {
+  return (d, v, revision) => {
+    document.getElementById("views").open = true;
     panel.open = true;
     if (!abandon()) return;
-    design.value = d; name.value = v; inspect();
+    reducerOnly = !!revision; selectedRevision = revision;
+    design.value = d; name.value = v;
+    panel.querySelector("summary").focus();
+    inspect();
   };
 }
