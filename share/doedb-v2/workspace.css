@@ -213,3 +213,15 @@ body.account-covered > main {position:absolute;pointer-events:none}
 #changes-rows small {display:block;font-family:ui-monospace,monospace}
 #changes-checkpoint {margin:.65rem 0}
 #changes-classic {display:inline-block;margin:.4rem}
+
+.explorer {margin:.75rem;border:1px solid var(--line);border-radius:.45rem}
+.explorer > summary {padding:.65rem .85rem;color:var(--accent);font-weight:650;cursor:pointer}
+.explorer-body {padding:0 .85rem .85rem}
+.explorer-path {margin:.35rem 0;color:var(--ink);white-space:pre-wrap;font:600 .93rem/1.45 ui-monospace,monospace}
+.explorer-note {margin:.5rem 0;color:var(--muted);font-size:.86rem}
+.explorer-rows {margin:.25rem 0 .6rem}
+.explorer-rows > div {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:.5rem;align-items:baseline;border-top:1px solid var(--line);padding:.35rem 0}
+.explorer-rows dt,.explorer-rows dd {margin:0;white-space:pre-wrap;font:.86rem/1.45 ui-monospace,monospace}
+.explorer-rows dt {font-weight:650}
+.explorer button {background:var(--tint);color:var(--accent);font:.86rem/1.4 system-ui,sans-serif}
+.explorer-pages {display:flex;gap:.4rem;flex-wrap:wrap}

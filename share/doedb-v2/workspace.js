@@ -267,6 +267,7 @@ function inspectDocument(record) {
   pre.setAttribute("role", "region");
   pre.setAttribute("aria-label", "Document JSON");
   detailResults.append(pre);
+  const setExplorerRoot = createExplorer(detailResults);
   const jump = document.querySelector("#jump");
   jump.hidden = false;
   jump.addEventListener("click", () => document.querySelector("#detail-title").focus());
@@ -283,9 +284,10 @@ function inspectDocument(record) {
     const hasField = key !== null && keys.includes(key);
     select.selectedIndex = 0;
     if (hasField) select.selectedIndex = keys.indexOf(key) + 1;
-    pre.textContent = formatDocument(hasField
-      ? Object.fromEntries(members.filter(([encoded]) => originalKey(encoded) === key))
-      : record);
+    const selected = hasField ? Object.fromEntries(members.filter(([encoded]) => originalKey(encoded) === key)) : record;
+    const formatted = formatDocument(selected);
+    pre.textContent = formatted;
+    setExplorerRoot(selected, formatted.length, hasField);
     detailStatus.textContent = key !== null && !hasField
       ? "This field is unavailable. Showing the entire document."
       : "Revision " + revision.slice(1);

@@ -21,6 +21,7 @@
 <script defer src="revisions.js"></script>
 <script defer src="attachments.js"></script>
 <script defer src="documents.js"></script>
+<script defer src="explorer.js"></script>
 <script defer src="workspace.js"></script>
 </head>
 <body>
@@ -223,6 +224,21 @@
 <select id="field" aria-controls="document-json"><option>Entire document</option></select>
 </div>
 <p id="delete-result" aria-live="polite" hidden></p>
+<template id="explorer-template">
+<details class="explorer">
+<summary>Explore nested JSON</summary>
+<div class="explorer-body">
+<h3 class="explorer-path" tabindex="-1">Document</h3>
+<button type="button" class="explorer-up" hidden>Up one level</button>
+<p class="explorer-note" aria-live="polite"></p>
+<dl class="explorer-rows"></dl>
+<div class="explorer-pages">
+<button type="button" class="explorer-prev" hidden>Previous entries</button>
+<button type="button" class="explorer-next" hidden>Next entries</button>
+</div>
+</div>
+</details>
+</template>
 <div id="detail-results"></div>
 <details id="revisions" hidden>
 <summary>Revisions and conflicts</summary>
