@@ -22,6 +22,7 @@
 <script defer src="revisions.js"></script>
 <script defer src="attachments.js"></script>
 <script defer src="copy-document.js"></script>
+<script defer src="page-export.js"></script>
 <script defer src="documents.js"></script>
 <script defer src="explorer.js"></script>
 <script defer src="workspace.js"></script>
@@ -258,6 +259,17 @@
 </form>
 <a id="clear-prefix" hidden>Show all documents in this scope</a>
 <div id="results"></div>
+<details id="page-export" hidden>
+<summary>Export selected documents</summary>
+<p id="export-scope"></p>
+<p>Choose up to 8 ordinary documents from this page. The JSON file contains their current bodies and attachment metadata. The complete response must fit within 256 KiB.</p>
+<fieldset id="export-choices"><legend>Document IDs and reviewed revisions</legend><div id="export-rows"></div></fieldset>
+<p id="export-count" role="status"></p>
+<ol id="export-selected" aria-label="Selected document IDs and revisions" hidden></ol>
+<button id="export-download" type="button" disabled>Download selected JSON</button>
+<button id="export-clear" type="button" disabled>Clear selection</button>
+<p id="export-status" role="status"></p>
+</details>
 <button class="document-action" id="new-document" hidden>New document</button>
 </section>
 <section id="detail" aria-labelledby="detail-title" hidden>

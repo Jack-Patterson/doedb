@@ -519,6 +519,7 @@ async function load(caller, sessionError, generation, report) {
         if (!workspaceCurrent(generation) || scopeDenied) return;
         list(rows.map(rowId));
         if (doc === null) {
+          if (caller) enablePageExport(rows, verifyRoles);
           enableDatabaseDetails();
           if (caller) {
             enableChanges(report.roles);

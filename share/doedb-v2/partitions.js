@@ -121,9 +121,11 @@ async function loadPartition(caller, verifyRoles) {
     const first = cursor ?? doc ?? prefix;
     listBounds(query, first);
     const path = root + "/_all_docs?";
-    const names = documentRows(await readScope(path + query), pageSize + 1, first).map(rowId);
+    const rows = documentRows(await readScope(path + query), pageSize + 1, first);
+    const names = rows.map(rowId);
     if (!names.every(inPartition)) throw new Error();
     list(names);
+    if (caller && doc === null) enablePageExport(rows, verifyRoles);
     if (names.length === 1) statusLine.textContent = "Showing 1 document.";
     if (!names.length && first === null) statusLine.textContent = "No live documents in this partition.";
     detail.hidden = false;
