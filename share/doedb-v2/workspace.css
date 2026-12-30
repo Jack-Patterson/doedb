@@ -354,3 +354,6 @@ body.account-covered > main {position:absolute;pointer-events:none}
 #bulk-create label {display:block;margin:.6rem 0 .3rem}
 #bulk-input {box-sizing:border-box;width:100%;font-family:ui-monospace,monospace}
 #bulk-rows {padding-inline-start:1.5rem}
+#bulk-mode {max-width:100%}
+#bulk-rows strong {display:block;margin-top:.5rem}
+#bulk-rows pre {white-space:pre-wrap;overflow-wrap:anywhere;max-height:12rem;overflow:auto;margin:.25rem 0 .65rem;background:var(--code);padding:.5rem;border:1px solid var(--line)}
