@@ -373,3 +373,11 @@ Run `python test/doedb-v2/job_monitor.py` against the standard disposable loopba
 Open the Mango panel in a database or partition and choose **Build filters**. Add up to eight conditions joined by AND, including multiple bounds on the same field. The page limit is 1–50. Text is literal, including empty text. Number and JSON array inputs retain their original numeric spelling. Arrays accept up to 32 scalar items. **Exists** takes a boolean and **In list** takes an array. Dot-separated names address nested fields. Escaped literal-dot paths, names starting with a dollar sign, object predicates, alternate boolean logic, sorting and projections remain available through manual JSON.
 
 **Preview JSON** builds a local preview. Transferring it to the editor takes a separate action, explicitly labeled when it replaces an existing draft. Only the existing **Run query** or **Explain query** controls send a request. Applying clears any previous Find continuation. Closing the builder or hiding/leaving the workspace discards unapplied filters. Once inserted, JSON follows the editor's existing draft lifecycle.
+
+The workspace places document browsing first. Under **On this page**, each button
+moves focus to a section available on the current route. The same sections stack
+on phones. Jumps keep the URL, disclosures, drafts and pending receipts in
+place. A section groups existing tools; native access checks still apply when
+a tool is used. Run `python test/doedb-v2/navigation.py` against a disposable
+standalone release with the admin/member fixture and the additional-reader
+test configuration. Set `DOE_SCREENSHOTS` to an empty output directory.

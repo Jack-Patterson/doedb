@@ -608,7 +608,10 @@ function showError(error, message, container) {
   }
 }
 if (accountState()) openAccountPage();
-else enableWorkspaceAccount();
+else {
+  enableSectionNavigation();
+  enableWorkspaceAccount();
+}
 
 function enableExplain(verifyRoles) {
   const panel = document.querySelector("#explain");
