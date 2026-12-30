@@ -192,6 +192,12 @@ body.account-covered > main {position:absolute;pointer-events:none}
 #ve-panel input,#ve-panel select {max-width:100%}
 #ve-status,#ve-current {overflow-wrap:anywhere}
 #ve-current {white-space:pre-wrap;max-height:16rem;overflow:auto}
+#ve-removal {padding:.65rem .85rem;margin:.65rem 0;border:1px solid var(--line);border-radius:.35rem;background:var(--code)}
+#ve-removal dl {margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:.25rem .75rem}
+#ve-removal dt {color:var(--muted)}
+#ve-removal dd {margin:0;overflow-wrap:anywhere;white-space:pre-wrap}
+#ve-removal p {margin:.65rem 0 0}
+#ve-removal:not([hidden]) ~ .ve-buttons #ve-confirm {background:#872e32;color:white}
 .ve-buttons {display:flex;flex-wrap:wrap;gap:.5rem}
 
 #maintenance input,#maintenance select {max-width:100%}

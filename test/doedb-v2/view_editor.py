@@ -302,9 +302,15 @@ def shape_checks(browser, f):
               for digit, source in [("a", map1), ("b", map2)]]
     assert f.post(dburl + "/_bulk_docs", data={"new_edits": False, "docs": leaves}).ok
     assert len(f.get(idurl("branched") + "?conflicts=true").json()["_conflicts"]) == 1
-    for target in ("attached", "branched"):
-        page.locator("#ve-design").fill(target)
-        rejected()
+    page.locator("#ve-design").fill("attached")
+    page.locator("#ve-load").click()
+    expect(page.locator("#ve-remove")).to_be_visible()
+    expect(page.locator("#ve-review")).to_be_hidden()
+    expect(page.locator("#ve-map")).to_have_attribute("readonly", "")
+    page.locator("#ve-reset").click()
+    page.locator("#ve-design").fill("branched")
+    page.locator("#ve-name").fill("chart")
+    rejected()
     assert not hit
     page.close()
 
