@@ -215,6 +215,13 @@
 <section aria-labelledby="section">
 <div class="pane-header"><h2 id="section"></h2><p id="status" role="status">Loading…</p></div>
 <button id="jump" hidden>Jump to inspector</button>
+<form id="locate-document" hidden>
+<label for="locate-id">Document ID or prefix</label>
+<input id="locate-id" required autocomplete="off" spellcheck="false" aria-describedby="locate-help">
+<div><button type="submit">Open exact ID</button> <button type="submit" value="prefix">List by prefix</button></div>
+<p id="locate-help">IDs are case-sensitive.</p>
+</form>
+<a id="clear-prefix" hidden>Show all documents in this scope</a>
 <div id="results"></div>
 <button class="document-action" id="new-document" hidden>New document</button>
 </section>

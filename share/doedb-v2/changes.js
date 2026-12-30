@@ -28,14 +28,7 @@ function changesPage(wire, since, limit) {
 }
 
 function enableChanges(initialRoles) {
-  const roleSet = roles => JSON.stringify([...new Set(roles)].sort());
-  const expectedRoles = roleSet(initialRoles);
-  function verifyRoles(report) {
-    if (roleSet(report.roles) !== expectedRoles) {
-      window.dispatchEvent(new CustomEvent("doedb-request-retired", {detail: "Your session roles changed."}));
-      throw new Error();
-    }
-  }
+  const verifyRoles = verifySessionRoles(initialRoles);
   const get = id => document.getElementById("changes" + id);
   const panel = get(""), status = get("-status"), rows = get("-rows");
   const start = get("-start"), next = get("-next"), checkpoint = get("-checkpoint");

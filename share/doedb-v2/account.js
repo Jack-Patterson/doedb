@@ -32,6 +32,18 @@ async function verifyWorkspaceCaller(generation, signal, validate) {
   validate?.(report);
 }
 
+function roleSet(roles) { return JSON.stringify([...new Set(roles)].sort()); }
+
+function verifySessionRoles(initialRoles) {
+  const expectedRoles = roleSet(initialRoles);
+  return report => {
+    if (roleSet(report.roles) !== expectedRoles) {
+      window.dispatchEvent(new CustomEvent("doedb-request-retired", {detail: "Your session roles changed."}));
+      throw new Error();
+    }
+  };
+}
+
 // Consume the body inside the boundary, including bounded streaming decoders.
 // Native denial bodies and failure callbacks get the same final caller check.
 async function workspaceRequest(url, options, consume = response => response.text(), beforeSend, validate) {
@@ -88,7 +100,7 @@ function enableWorkspaceAccount() {
   const recovery = accountElement("account-recovery");
   const edited = new Set();
   let caller, check, held = [], started = false, loading = false, suspended = true, cached = false;
-  let writeNotice = "", retirementReason = "";
+  let writeNotice = "", retirementReason = "", databaseRoles;
   document.addEventListener("input", event => {
     if (!event.target.closest("dialog, #ve-panel") && event.target.matches("main textarea, #db-name")) edited.add(event.target);
   });
@@ -167,6 +179,10 @@ function enableWorkspaceAccount() {
     if (check !== c || document.hidden) return;
     suspended = false;
     if (!started && partitionClosed) { location.reload(); return; }
+    if (started && report && name === caller && databaseRoles !== undefined && databaseRoles !== roleSet(report.roles)) {
+      retirementReason = "Your session roles changed.";
+      retire();
+    }
     if (started && (name === undefined || name !== caller || partitionClosed || (cached && catalog))) retire();
     if (workspaceRetired.signal.aborted) {
       showRecovery(name, copy);
@@ -180,6 +196,7 @@ function enableWorkspaceAccount() {
       return;
     }
     caller = workspaceCaller = name;
+    if (!catalog && report) databaseRoles = roleSet(report.roles);
     open.disabled = false;
     started = loading = true;
     try { await load(caller, error, workspaceGeneration, report); }

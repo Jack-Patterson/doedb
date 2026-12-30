@@ -44,7 +44,8 @@ function closePartition(message) {
   notice.append(link("Reload partition", location.href));
   const main = document.querySelector("main");
   main.hidden = true;
-  for (const id of ["results", "detail-results", "find-results", "view-results", "plan-results", "field"]) {
+  clearDocumentList();
+  for (const id of ["detail-results", "find-results", "view-results", "plan-results", "field"]) {
     document.getElementById(id).replaceChildren();
   }
   main.before(notice);
@@ -61,7 +62,7 @@ if (partition !== null && !accountState()) {
 
 // Keep native errors and exact response text. Only scoped reads have the
 // additional caller checks; design discovery explicitly uses its database route.
-async function queryResponse(url, options) {
+async function queryResponse(url, options, validate) {
   if (partition === null) {
     const {response, value} = await workspaceRequest(url, options);
     return {response, wire: value};
@@ -76,7 +77,7 @@ async function queryResponse(url, options) {
   partitionReads.add(c);
   const timeout = setTimeout(abort, 20000);
   try {
-    const {response, value} = await workspaceRequest(url, {...options, signal: c.signal});
+    const {response, value} = await workspaceRequest(url, {...options, signal: c.signal}, undefined, undefined, validate);
     if (partitionClosed || c.signal.aborted) throw new Error("Read canceled.");
     return {response, wire: value};
   } finally {
@@ -87,7 +88,7 @@ async function queryResponse(url, options) {
   }
 }
 
-async function loadPartition(caller) {
+async function loadPartition(caller, verifyRoles) {
   if (partitionClosed) return;
   const scope = document.getElementById("partition-scope");
   scope.hidden = false;
@@ -109,7 +110,7 @@ async function loadPartition(caller) {
   const root = partitionPath();
   async function readScope(path) {
     const {response, wire} = await queryResponse(path, {mode: "same-origin", credentials: "same-origin",
-      cache: "no-store", redirect: "error", headers: {Accept: "application/json"}});
+      cache: "no-store", redirect: "error", headers: {Accept: "application/json"}}, verifyRoles);
     if (!response.ok) throw Object.assign(new Error(), {status: response.status});
     return wire;
   }
@@ -117,8 +118,8 @@ async function loadPartition(caller) {
     const info = parseUnambiguousJson(await readScope(root));
     if (info.partition !== partition || info.db_name !== db) throw new Error();
     const query = new URLSearchParams({limit: pageSize + 1});
-    const first = cursor ?? doc;
-    if (first !== null) query.set("startkey", JSON.stringify(first));
+    const first = cursor ?? doc ?? prefix;
+    listBounds(query, first);
     const path = root + "/_all_docs?";
     const names = documentRows(await readScope(path + query), pageSize + 1, first).map(rowId);
     if (!names.every(inPartition)) throw new Error();
@@ -126,29 +127,32 @@ async function loadPartition(caller) {
     if (names.length === 1) statusLine.textContent = "Showing 1 document.";
     if (!names.length && first === null) statusLine.textContent = "No live documents in this partition.";
     detail.hidden = false;
+    if (doc !== null) {
+      document.getElementById("detail-title").textContent = doc;
+      const selection = new URLSearchParams({key: JSON.stringify(doc), include_docs: "true", limit: 1});
+      const record = selectedDocument(await readScope(path + selection), doc);
+      if (!record) detailStatus.textContent = "Document not found in this partition.";
+      else {
+        inspectDocument(record);
+        if (caller) {
+          suspendPartitionRevisions = enableRevisions(record);
+          if (editableId(doc) && !db.startsWith("_")) {
+            scope.append(link("Open this document in the database workspace for copy options",
+              "?" + new URLSearchParams({db, doc})));
+          }
+        }
+      }
+    }
     if (caller) {
       enableExplain();
       document.getElementById("partition-query-limit").hidden = false;
       enableViews();
       document.querySelector("#view-scope").textContent = "Discovery reads database design documents. Runs use only partition-local views in the selected partition.";
     }
-    if (doc === null) return;
-    document.getElementById("detail-title").textContent = doc;
-    const selection = new URLSearchParams({key: JSON.stringify(doc), include_docs: "true", limit: 1});
-    const record = selectedDocument(await readScope(path + selection), doc);
-    if (!record) { detailStatus.textContent = "Document not found in this partition."; return; }
-    inspectDocument(record);
-    if (caller) {
-      suspendPartitionRevisions = enableRevisions(record);
-      if (editableId(doc) && !db.startsWith("_")) {
-        scope.append(link("Open this document in the database workspace for copy options",
-          "?" + new URLSearchParams({db, doc})));
-      }
-    }
   } catch (error) {
     if (partitionClosed) return;
     if (error.status === 401 || error.status === 403) {
-      results.replaceChildren();
+      clearDocumentList();
       detail.hidden = true;
       document.getElementById("views").hidden = document.getElementById("explain").hidden = true;
       if (guest) signin.hidden = false;
