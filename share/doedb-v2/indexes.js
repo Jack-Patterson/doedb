@@ -13,7 +13,8 @@ function enableIndexes() {
   const url = "../../" + encodeURIComponent(db) + "/_index";
   const options = {mode: "same-origin", credentials: "same-origin", redirect: "error", cache: "no-store"};
   // Per database and tab. Only a flag is stored, before the POST can leave.
-  const receipt = "doedb.v2.index-pending:" + db;
+  const legacyReceipt = "doedb.v2.index-pending:" + db;
+  const receipt = "doedb.v2.index:" + JSON.stringify([workspaceCaller, db]);
   const recovery = "Check the refreshed inventory before starting another request.";
   let active;
   let phase = "edit";
@@ -59,8 +60,7 @@ function enableIndexes() {
     active = controller;
     const timer = setTimeout(() => controller.abort(), 30000);
     try {
-      const response = await fetch(url, {...options, signal: controller.signal});
-      const wire = await response.text();
+      const {response, value: wire} = await workspaceRequest(url, {...options, signal: controller.signal});
       if (active !== controller) return;
       if (!response.ok) {
         inventoryStatus.textContent = "Could not read indexes. " + errorText(response.status, wire);
@@ -121,34 +121,32 @@ function enableIndexes() {
     editor.focus();
   }
   get("cancel-index").onclick = editAgain;
-  checked.onclick = () => {
+  checked.onclick = async () => {
     if (!fresh || phase !== "unknown") return;
+    phase = "checking";
+    controls();
     try {
+      await verifyWorkspaceCaller(workspaceGeneration);
+      if (!fresh || !panel.open || phase !== "checking") return restore();
       sessionStorage.removeItem(receipt);
+      sessionStorage.removeItem(legacyReceipt);
       editAgain();
     } catch {
-      message.textContent = "The pending request marker could not be cleared in this tab.";
+      if (workspaceCurrent()) restore();
     }
   };
   get("create-index").onclick = async () => {
     if (phase !== "confirm") return;
-    try {
-      sessionStorage.setItem(receipt, "1");
-    } catch {
-      message.textContent = "This tab cannot record a pending request. Nothing was sent.";
-      return;
-    }
     phase = "write";
     controls();
     message.textContent = "Submitting index request…";
     const controller = new AbortController();
     active = controller;
     const timer = setTimeout(() => controller.abort(), 30000);
-    let received = "";
+    let received = "", sent = false;
     try {
-      const response = await fetch(url, {...options, method: "POST", signal: controller.signal,
-        headers: {"Content-Type": "application/json"}, body: reviewed});
-      const wire = await response.text();
+      const {response, value: wire} = await workspaceRequest(url, {...options, method: "POST", signal: controller.signal,
+        headers: {"Content-Type": "application/json"}, body: reviewed}, undefined, () => { sessionStorage.setItem(receipt, "1"); sent = true; });
       if (active !== controller) return;
       received = errorText(response.status, wire);
       if (response.status === 200) {
@@ -162,15 +160,16 @@ function enableIndexes() {
       phase = "edit";
     } catch {
       if (active !== controller) return;
-      phase = "unknown";
-      message.textContent = "Index request outcome unknown. " + received + " " + recovery;
+      phase = sent ? "unknown" : "blocked";
+      message.textContent = sent ? "Index request outcome unknown. " + received + " " + recovery :
+        "The pending request could not be recorded. No index request was sent.";
     } finally {
       clearTimeout(timer);
       if (active === controller) {
         active = null;
         reviewed = "";
         await inventory();
-        if (panel.open && document.activeElement === document.body) {
+        if (workspaceCurrent() && panel.open && document.activeElement === document.body) {
           (phase === "unknown" && fresh ? checked : refresh).focus();
         }
       }
@@ -181,7 +180,7 @@ function enableIndexes() {
 
   function restore() {
     try {
-      phase = sessionStorage.getItem(receipt) === null ? "edit" : "unknown";
+      phase = sessionStorage.getItem(receipt) === null && sessionStorage.getItem(legacyReceipt) === null ? "edit" : "unknown";
       message.textContent = phase === "unknown" ? "Previous index request outcome unconfirmed. " + recovery : "";
     } catch {
       phase = "blocked";
@@ -191,14 +190,20 @@ function enableIndexes() {
     if (panel.open) inventory();
   }
 
-  window.addEventListener("pagehide", () => {
+  let suspended = false;
+  function suspend() {
+    suspended = true;
     active?.abort();
     active = null;
     reviewed = "";
     fresh = false;
     reading = false;
     list.replaceChildren();
+  }
+  onWorkspaceExit(suspend);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) suspend(); });
+  window.addEventListener("doedb-workspace-resume", () => {
+    if (suspended) { suspended = false; restore(); }
   });
-  window.addEventListener("pageshow", event => { if (event.persisted) restore(); });
   restore();
 }

@@ -39,6 +39,7 @@ def exercise(browser, fixture):
 
     def open_panel():
         page.goto(entry)
+        expect(panel.locator("summary")).to_be_visible()
         panel.locator("summary").press("Enter")
         expect(get("revision")).to_have_text("Revision " + rev())
 
@@ -60,6 +61,7 @@ def exercise(browser, fixture):
         assert len(writes) == count + 1 and writes[-1][1] == att(target) + "?rev=" + before
         assert rev() != before and current()["value"] == 9007199254740993
         assert fixture.get(att(sibling)).body() == binary
+        expect(panel.locator("summary")).to_be_visible()
         panel.locator("summary").press("Enter")
         expect(get("revision")).to_contain_text(rev())
 
@@ -153,6 +155,7 @@ def exercise(browser, fixture):
         other, = winner["_conflicts"]
         old_bytes = fixture.get(branches + "/leaf.bin?rev=" + other).body()
         page.goto(base + "/_utils/v2/?" + urlencode({"db": db, "doc": "branches"}))
+        expect(panel.locator("summary")).to_be_visible()
         panel.locator("summary").press("Enter")
         get("remove").click()
         expect(get("question")).to_contain_text(winner["_rev"])
@@ -172,7 +175,7 @@ def exercise(browser, fixture):
     count, before = len(writes), rev()
     login(admin)
     get("confirm").click()
-    expect(status).to_contain_text("Session changed")
+    expect(page.locator("#account-status")).to_contain_text("account changed")
     assert len(writes) == count and rev() == before
     login(member)
     open_panel()

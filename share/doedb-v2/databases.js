@@ -1,6 +1,6 @@
 "use strict";
 
-function enableDatabaseDetails(caller) {
+function enableDatabaseDetails() {
   const panel = document.getElementById("db-info");
   const message = panel.querySelector("p");
   let active;
@@ -11,7 +11,7 @@ function enableDatabaseDetails(caller) {
     message.textContent = "";
     panel.querySelector("form").hidden = true;
   }
-  window.addEventListener("pagehide", suspend);
+  onWorkspaceExit(suspend);
   document.addEventListener("visibilitychange", () => { if (document.hidden) suspend(); });
   // Keep restored details closed. Reopening performs a fresh, caller-checked
   // read without reloading unrelated editors or restoring their old summary.
@@ -26,12 +26,6 @@ function enableDatabaseDetails(caller) {
     try {
       const info = await readTimedJson("../../" + encodeURIComponent(db), controller);
       if (active !== controller || controller.signal.aborted || !panel.open) return;
-      const current = await sessionName(controller);
-      if (active !== controller || controller.signal.aborted || !panel.open) return;
-      if (current !== caller) {
-        message.textContent = "Session changed. Reload the workspace to view database details.";
-        return;
-      }
       if (info?.db_name !== db) throw new Error();
       panel.querySelector("form").hidden = info.props?.partitioned !== true;
       const fields = [];
@@ -95,11 +89,16 @@ function enableDatabaseCreation(caller) {
     render("blocked", "Creation unavailable because this tab cannot record a pending request.");
   }
   // Restore from the current session and its receipt after a history traversal.
-  window.addEventListener("pageshow", event => { if (event.persisted) location.reload(); });
+  // The workspace restores catalog entries after verifying their caller.
+  window.addEventListener("doedb-workspace-resume", () => {
+    if (["opening", "write", "checking"].includes(phase)) location.reload();
+  });
   start.onclick = async () => {
     if (phase !== "idle") return;
     render("opening", "Checking current session…");
-    if (await checkActionCaller(caller) !== "verified") return blocked();
+    const generation = workspaceGeneration;
+    try { await verifyWorkspaceCaller(generation); } catch { return; }
+    if (!workspaceCurrent(generation)) return;
     render("edit", "");
     input.focus();
   };
@@ -126,22 +125,17 @@ function enableDatabaseCreation(caller) {
   get("commit-db").onclick = async () => {
     if (phase !== "confirm") return;
     render("write", "Checking current session…");
-    if (await checkActionCaller(caller) !== "verified") return blocked();
-    try {
-      sessionStorage.setItem(receipt, name);
-    } catch {
-      render("blocked", "This tab could not record the pending request. Nothing was sent.");
-      return;
-    }
+    const generation = workspaceGeneration;
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 30000);
     message.textContent = "Creating " + name + "…";
+    let sent = false;
     try {
-      const response = await fetch(path() + (partitioned ? "?partitioned=true" : ""), {
+      const {response, value: answer} = await workspaceRequest(path() + (partitioned ? "?partitioned=true" : ""), {
         method: "PUT", credentials: "same-origin", mode: "same-origin", redirect: "error", cache: "no-store",
         headers: {Accept: "application/json"}, signal: controller.signal
-      });
-      const answer = await response.json();
+      }, response => response.json(), () => { sessionStorage.setItem(receipt, name); sent = true; });
+      if (!workspaceCurrent(generation)) return;
       if (response.status === 201 && answer?.ok === true) {
         available("Created " + name + ".");
       } else if (response.status === 202 && answer?.ok === true) {
@@ -155,7 +149,10 @@ function enableDatabaseCreation(caller) {
         start.focus();
       } else unknown();
     } catch {
-      unknown();
+      if (workspaceCurrent(generation)) {
+        if (sent) unknown();
+        else render("blocked", "Could not record the pending creation. Nothing was sent.");
+      }
     } finally {
       clearTimeout(timeout);
     }
@@ -163,13 +160,14 @@ function enableDatabaseCreation(caller) {
   check.onclick = async () => {
     if (phase !== "unknown") return;
     render("checking", "Checking current database…");
-    if (await checkActionCaller(caller) !== "verified") return blocked();
+    const generation = workspaceGeneration;
     let found = false;
     try {
       const info = await readTimedJson(path(), new AbortController());
       if (info?.db_name !== name) throw new Error();
       found = true;
     } catch (error) {
+      if (!workspaceCurrent(generation)) return;
       if (error.status !== 404) {
         render("unknown", "Could not verify the database. Check again before creating another database.");
         check.focus();
@@ -177,7 +175,7 @@ function enableDatabaseCreation(caller) {
       }
     }
     // A read made under a different cookie must not clear this caller's receipt.
-    if (await checkActionCaller(caller) !== "verified") return blocked();
+    if (!workspaceCurrent(generation)) return;
     if (found) {
       available("Database currently exists. The earlier request’s outcome is unconfirmed.");
     } else {

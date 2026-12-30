@@ -1,6 +1,6 @@
 "use strict";
 
-function enableRevisions(record, caller, onIdentityFailure) {
+function enableRevisions(record) {
   const panel = document.getElementById("revisions");
   const get = id => document.getElementById("rev-" + id);
   const left = get("left"), right = get("right"), button = get("compare"), status = get("status");
@@ -40,24 +40,13 @@ function enableRevisions(record, caller, onIdentityFailure) {
   function current(c) {
     return active === c && panel.open && !document.hidden && !c.signal.aborted;
   }
-  async function verify(c) {
-    if (!current(c)) throw new Error("Read canceled.");
-    let name;
-    try {
-      name = await sessionName(c);
-    } catch (error) {
-      if (active === c && panel.open && !document.hidden) onIdentityFailure?.("Could not verify the signed-in account.");
-      throw error;
-    }
-    if (!current(c)) throw new Error("Read canceled.");
-    if (name !== caller) {
-      onIdentityFailure?.("The signed-in account changed.");
-      throw new Error("Account changed. Reload the document.");
-    }
-  }
   async function read(query, c) {
-    const response = await fetch(base + "?" + query, {mode: "same-origin", credentials: "same-origin",
-      redirect: "error", cache: "no-store", signal: c.signal, headers: {Accept: "application/json"}});
+    const {value} = await workspaceRequest(base + "?" + query, {signal: c.signal,
+      headers: {Accept: "application/json"}}, readRevision);
+    if (!current(c)) throw new Error("Read canceled.");
+    return value;
+  }
+  async function readRevision(response) {
     if (response.status !== 200) throw new Error(response.status === 404 ?
       "This document or revision body is unavailable (HTTP 404)." : "Revision read returned HTTP " + response.status + ".");
     const reader = response.body.getReader(), decoder = new TextDecoder("utf-8", {fatal: true});
@@ -100,7 +89,6 @@ function enableRevisions(record, caller, onIdentityFailure) {
     active = c;
     const timer = setTimeout(() => c.abort(), 20000);
     try {
-      await verify(c);
       await task(c);
     } catch (err) {
       if (active === c) {
@@ -123,7 +111,6 @@ function enableRevisions(record, caller, onIdentityFailure) {
     status.textContent = "Reading revision metadata…";
     return run(async c => {
       const entries = await describe(c);
-      await verify(c);
       inventory = entries;
       const shown = [...entries].slice(0, 64);
       for (const [rev, {label, missing}] of shown) {
@@ -145,7 +132,6 @@ function enableRevisions(record, caller, onIdentityFailure) {
     const latest = await describe(c);
     if (!current(c)) throw new Error("Read canceled.");
     if (JSON.stringify([...inventory]) !== JSON.stringify([...latest])) throw new Error("Revision history changed.");
-    await verify(c);
   }
   function changedSelection() {
     cancel();
@@ -215,7 +201,7 @@ function enableRevisions(record, caller, onIdentityFailure) {
   left.onchange = right.onchange = changedSelection;
   get("refresh").onclick = refresh;
   panel.ontoggle = () => { if (panel.open && !document.hidden) refresh(); else suspend(); };
-  window.addEventListener("pagehide", suspend);
+  onWorkspaceExit(suspend);
   window.addEventListener("pageshow", e => { if (e.persisted) suspend(); });
   document.addEventListener("visibilitychange", () => { if (document.hidden) suspend(); });
   panel.hidden = false;

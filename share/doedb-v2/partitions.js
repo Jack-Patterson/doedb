@@ -1,7 +1,7 @@
 "use strict";
 
 const partition = new URLSearchParams(location.search).get("partition");
-let partitionCaller;
+
 let suspendPartitionRevisions;
 let partitionClosed = false;
 const partitionReads = new Set();
@@ -50,52 +50,39 @@ function closePartition(message) {
   main.before(notice);
 }
 
-if (partition !== null) {
+if (partition !== null && !accountState()) {
   const suspend = () => closePartition("The previous partition snapshot was cleared.");
   window.addEventListener("pagehide", suspend);
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) suspend();
-    else if (partitionClosed) location.reload();
+    // Account revalidation handles restoration and any edited text.
   });
-  window.addEventListener("pageshow", event => { if (event.persisted) location.reload(); });
 }
 
 // Keep native errors and exact response text. Only scoped reads have the
 // additional caller checks; design discovery explicitly uses its database route.
 async function queryResponse(url, options) {
   if (partition === null) {
-    const response = await fetch(url, options);
-    return {response, wire: await response.text()};
+    const {response, value} = await workspaceRequest(url, options);
+    return {response, wire: value};
   }
-  if (partitionClosed) throw new Error();
+  if (partitionClosed) throw new Error("Partition closed.");
   const c = new AbortController();
   const abort = () => c.abort();
   const upstream = options.signal;
   if (upstream?.aborted) throw new Error();
   upstream?.addEventListener("abort", abort, {once: true});
+  workspaceRetired.signal.addEventListener("abort", abort);
   partitionReads.add(c);
   const timeout = setTimeout(abort, 20000);
-  async function verify() {
-    let name;
-    try { name = await sessionName(c); } catch {
-      if (!partitionClosed && !upstream?.aborted) closePartition("Could not verify the signed-in account.");
-      throw new Error();
-    }
-    if (partitionClosed || c.signal.aborted) throw new Error();
-    if (name !== partitionCaller) {
-      closePartition("The signed-in account changed.");
-      throw new Error();
-    }
-  }
   try {
-    await verify();
-    const response = await fetch(url, {...options, signal: c.signal});
-    const wire = await response.text();
-    await verify();
-    return {response, wire};
+    const {response, value} = await workspaceRequest(url, {...options, signal: c.signal});
+    if (partitionClosed || c.signal.aborted) throw new Error("Read canceled.");
+    return {response, wire: value};
   } finally {
     clearTimeout(timeout);
     upstream?.removeEventListener("abort", abort);
+    workspaceRetired.signal.removeEventListener("abort", abort);
     partitionReads.delete(c);
   }
 }
@@ -119,7 +106,6 @@ async function loadPartition(caller) {
     signin.hidden = false;
     return;
   }
-  partitionCaller = caller;
   const root = partitionPath();
   async function readScope(path) {
     const {response, wire} = await queryResponse(path, {mode: "same-origin", credentials: "same-origin",
@@ -154,7 +140,7 @@ async function loadPartition(caller) {
     if (!record) { detailStatus.textContent = "Document not found in this partition."; return; }
     if (firstMember(record, "_id") !== "s" + doc) throw new Error();
     inspectDocument(record);
-    if (caller) suspendPartitionRevisions = enableRevisions(record, caller, closePartition);
+    if (caller) suspendPartitionRevisions = enableRevisions(record);
   } catch (error) {
     if (partitionClosed) return;
     if (error.status === 401 || error.status === 403) {

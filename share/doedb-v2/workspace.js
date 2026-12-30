@@ -31,16 +31,11 @@ function routableDatabase(name) {
   return name.trim() !== "" && name !== "." && name !== ".." && !/[\u0000-\u001f\u007f]/.test(name);
 }
 
-async function request(path) {
-  const response = await fetch(new URL("../../" + path, location.href), {
-    mode: "same-origin", headers: {Accept: "application/json"}, cache: "no-store"
-  });
+async function read(path, raw = false) {
+  const {response, value} = await workspaceRequest(new URL("../../" + path, location.href),
+    {headers: {Accept: "application/json"}, signal: workspaceRetired.signal});
   if (!response.ok) throw Object.assign(new Error(), {status: response.status});
-  return response;
-}
-
-async function read(path) {
-  return (await request(path)).json();
+  return raw ? value : JSON.parse(value);
 }
 
 // In document results, retain numbers as their wire spelling. Prefix string
@@ -178,6 +173,8 @@ signin.addEventListener("submit", async event => {
     if (response.status === 401) {
       message.textContent = "Sign-in failed. Check your credentials and try again.";
     } else if (response.ok && (await response.json()).ok === true) {
+      notifySessionChange();
+      if (accountState()) setAccountState(null);
       location.reload();
       return;
     } else {
@@ -191,40 +188,48 @@ signin.addEventListener("submit", async event => {
 });
 
 async function readTimedJson(url, controller) {
-  const timer = setTimeout(() => controller.abort(), 5000);
+  let timer;
   try {
-    const response = await fetch(url, {cache: "no-store", credentials: "same-origin", mode: "same-origin",
-      redirect: "error", headers: {Accept: "application/json"}, signal: controller.signal});
+    const {response, value} = await workspaceRequest(url, {headers: {Accept: "application/json"}, signal: controller.signal},
+      async reply => {
+        try { return await reply.text(); } finally { clearTimeout(timer); }
+      }, () => { timer = setTimeout(() => controller.abort(), 5000); });
     if (response.status !== 200) throw Object.assign(new Error(), {status: response.status});
-    const report = await response.json();
-    if (controller.signal.aborted) throw new Error();
-    return report;
-  } finally {
-    clearTimeout(timer);
-  }
+    return JSON.parse(value);
+  } finally { clearTimeout(timer); }
 }
 
-async function sessionName(controller) {
-  const report = await readTimedJson("../../_session", controller);
+async function sessionReport(controller) {
+  const timer = setTimeout(() => controller.abort(), 5000);
+  let report;
+  try {
+    const response = await fetch("../../_session", {credentials: "same-origin", mode: "same-origin", cache: "no-store",
+      redirect: "error", headers: {Accept: "application/json"}, signal: controller.signal});
+    if (response.status !== 200) throw Object.assign(new Error(), {status: response.status});
+    report = await response.json();
+    if (controller.signal.aborted) throw new Error();
+  } finally { clearTimeout(timer); }
   const ctx = report?.userCtx;
   if (report?.ok !== true || !ctx || !Array.isArray(ctx.roles) ||
       !ctx.roles.every(role => typeof role === "string") ||
       !(ctx.name === null || (typeof ctx.name === "string" && ctx.name.length))) throw new Error();
-  return ctx.name;
+  return {name: ctx.name, roles: ctx.roles, method: report.info?.authenticated};
+}
+
+async function sessionName(controller) {
+  return (await sessionReport(controller)).name;
 }
 
 let guest = false;
 
-async function load() {
-  let caller;
-  const identity = document.querySelector("#identity");
-  try {
-    caller = await sessionName(new AbortController());
-    guest = caller === null;
-    identity.textContent = !guest ? "Signed in as " + caller : "Browsing as a guest";
-  } catch (error) {
-    guest = error.status === 401;
-    identity.textContent = "Session details unavailable";
+async function load(caller, sessionError, generation) {
+  guest = caller === null || sessionError?.status === 401;
+  document.querySelector("#identity").textContent = sessionError ? "Session details unavailable" :
+    guest ? "Browsing as a guest" : "Signed in as " + caller;
+  if (sessionError && partition === null) {
+    statusLine.textContent = "Could not verify the session. Sign in or reload to try again.";
+    signin.hidden = false;
+    return;
   }
   if (catalog && caller && partition === null) enableDatabaseCreation(caller);
   if (!catalog && !routableDatabase(db)) {
@@ -242,13 +247,16 @@ async function load() {
   async function loadList() {
     try {
       if (catalog) {
-        list(await read("_all_dbs?" + query));
+        const names = await read("_all_dbs?" + query);
+        if (!workspaceCurrent(generation)) return;
+        list(names);
       } else {
         const page = await read(path + query);
+        if (!workspaceCurrent(generation)) return;
         list(page.rows.map(row => row.id));
         if (doc === null) {
-          enableDatabaseDetails(caller);
-          if (caller) enableSecurity(caller);
+          enableDatabaseDetails();
+          if (caller) enableSecurity();
         }
         detail.hidden = false;
         if (caller) {
@@ -259,7 +267,7 @@ async function load() {
         }
       }
     } catch (error) {
-      showError(error, statusLine, results);
+      if (workspaceCurrent(generation)) showError(error, statusLine, results);
     }
   }
 
@@ -271,15 +279,15 @@ async function load() {
     detailStatus.textContent = "Loading document…";
     const deletedRevision = history.state?.deletedRevision;
     const receipt = document.querySelector("#delete-result");
-    if (typeof deletedRevision === "string") {
-      history.replaceState(null, "");
+    if (deletedRevision !== undefined) history.replaceState(null, "");
+    if (caller && deletedRevision?.caller === caller && deletedRevision.db === db && deletedRevision.doc === doc) {
       receipt.hidden = false;
-      receipt.textContent = "Deleted revision " + deletedRevision + ".";
+      receipt.textContent = "Deleted revision " + deletedRevision.rev + ".";
     }
     try {
       const selection = new URLSearchParams({key: JSON.stringify(doc), include_docs: "true"});
-      const response = await request(path + selection);
-      const rows = firstMember(parseDocumentPage(await response.text()), "rows");
+      const rows = firstMember(parseDocumentPage(await read(path + selection, true)), "rows");
+      if (!workspaceCurrent(generation)) return;
       const record = rows[0] && firstMember(rows[0], "doc");
       if (!record && !receipt.hidden) {
         detailStatus.textContent = "No current document was returned.";
@@ -291,10 +299,10 @@ async function load() {
       if (caller && !db.startsWith("_") && editableId(doc)) {
         enableExistingDocument(record, caller);
         enableAttachments(record, caller);
-        enableRevisions(record, caller);
+        enableRevisions(record);
       }
     } catch (error) {
-      showError(error, detailStatus, detailResults);
+      if (workspaceCurrent(generation)) showError(error, detailStatus, detailResults);
     }
   }
 
@@ -314,7 +322,8 @@ function showError(error, message, container) {
     container.append(link("Try again", location.href));
   }
 }
-load();
+if (accountState()) openAccountPage();
+else enableWorkspaceAccount();
 
 function enableExplain() {
   const panel = document.querySelector("#explain");
@@ -335,7 +344,7 @@ function enableExplain() {
   }
   query.addEventListener("input", reset);
   panel.addEventListener("toggle", () => { if (!panel.open) reset(); });
-  window.addEventListener("pagehide", () => {
+  onWorkspaceExit(() => {
     reset();
     query.value = "";
     panel.open = false;

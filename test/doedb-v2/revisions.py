@@ -60,6 +60,7 @@ def exercise(browser, fixture, revisions):
 
     def open_panel():
         page.goto(entry)
+        expect(panel.locator("summary")).to_be_visible()
         panel.locator("summary").press("Enter")
         expect(g("inventory")).to_contain_text("4 of 4")
 
@@ -157,7 +158,7 @@ def exercise(browser, fixture, revisions):
         route.fulfill(response=response)
     page.route(notes, switch_account, times=1)
     g("compare").press("Enter")
-    expect(g("status")).to_contain_text("Account changed")
+    expect(page.locator("#account-status")).to_contain_text("account changed")
     expect(g("right-json")).to_be_empty()
     login(member)
     open_panel()

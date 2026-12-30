@@ -23,7 +23,7 @@ function securityLists(wire) {
   return lists;
 }
 
-function enableSecurity(caller) {
+function enableSecurity() {
   const get = id => document.getElementById("security" + id);
   const panel = get(""), status = get("-status"), read = get("-read");
   const endpoint = "../../" + encodeURIComponent(db) + "/_security";
@@ -44,7 +44,7 @@ function enableSecurity(caller) {
   }
   panel.hidden = false;
   panel.ontoggle = () => { if (!panel.open || document.hidden) suspend(); };
-  window.addEventListener("pagehide", suspend);
+  onWorkspaceExit(suspend);
   document.addEventListener("visibilitychange", () => { if (document.hidden) suspend(); });
   window.addEventListener("pageshow", event => { if (event.persisted) suspend(); });
 
@@ -57,14 +57,12 @@ function enableSecurity(caller) {
     status.textContent = "Reading permissions…";
     const timer = setTimeout(() => controller.abort(), 10000);
     try {
-      const response = await fetch(endpoint, {
+      const {response, value: text} = await workspaceRequest(endpoint, {
         mode: "same-origin", credentials: "same-origin", redirect: "error",
         cache: "no-store", signal: controller.signal, headers: {Accept: "application/json"}
       });
       if (response.status !== 200) throw new Error("HTTP " + response.status);
-      const text = await response.text();
       JSON.parse(text);
-      if (await sessionName(controller) !== caller) throw new Error("Session changed. Reload the workspace.");
       if (controller !== active || !panel.open || document.hidden) return;
       status.textContent = "Read only. This snapshot shows what the server returned. Permissions can change or the database can be replaced after the read.";
       try {

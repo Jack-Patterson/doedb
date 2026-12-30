@@ -6,6 +6,7 @@
 <title>Databases · DoeDB</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="workspace.css">
+<script defer src="account.js"></script>
 <script defer src="partitions.js"></script>
 <script defer src="security.js"></script>
 <script defer src="databases.js"></script>
@@ -18,7 +19,7 @@
 <script defer src="workspace.js"></script>
 </head>
 <body>
-<header><div class="bar"><a class="brand" href="?"><img src="doe.svg" width="42" height="42" alt="">DoeDB</a><a href="../">Classic interface</a></div></header>
+<header><div class="bar"><a class="brand" href="?"><img src="doe.svg" width="42" height="42" alt="">DoeDB</a><div class="bar-links"><button type="button" id="open-account" disabled>Account</button><a href="../">Classic interface</a></div></div></header>
 <main>
 <nav aria-label="Breadcrumb" id="trail"></nav>
 <div class="heading"><h1></h1><p id="identity"></p></div>
@@ -206,4 +207,14 @@
 <button id="close-editor">Close editor</button>
 </dialog>
 <noscript>Enable JavaScript to browse databases.</noscript>
-</main></body></html>
+</main>
+<section id="account-page" aria-labelledby="account-heading" hidden>
+<h2 id="account-heading" tabindex="-1">Account and session</h2>
+<p id="account-status" role="status"></p>
+<p id="account-details"></p>
+<p id="cookie-note" hidden>Clearing the session cookie applies to other tabs using it. HTTP Basic credentials or a proxy can still sign you in.</p>
+<button type="button" id="account-remove" hidden></button>
+<button type="button" id="account-check">Check current session</button>
+<button type="button" id="account-return">Return to workspace</button>
+<div id="account-recovery"></div>
+</section></body></html>
