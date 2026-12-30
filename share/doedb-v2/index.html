@@ -11,6 +11,7 @@
 <script defer src="security.js"></script>
 <script defer src="databases.js"></script>
 <script defer src="indexes.js"></script>
+<script defer src="view-editor.js"></script>
 <script defer src="views.js"></script>
 <script defer src="find.js"></script>
 <script defer src="revisions.js"></script>
@@ -95,9 +96,30 @@
 <label for="view-key">Exact key (optional JSON)</label>
 <textarea id="view-key" rows="2" spellcheck="false" autocomplete="off" placeholder='For example, ["north", 7]'></textarea>
 <button id="run-view" type="button">Run view</button>
+<button id="edit-selected-view" type="button" hidden>Manage selected view</button>
 </div>
 <p id="view-status" aria-live="polite"></p>
 <div id="view-results"></div>
+<details id="ve-panel" hidden>
+<summary>Manage a named view</summary>
+<p>Changes affect the design document across this database. New designs inherit the database’s partition setting. Use <a href="../">classic</a> for custom reducers, attachments or conflicting designs.</p>
+<label for="ve-design">Design name (without _design/)</label><input id="ve-design" maxlength="256" autocomplete="off">
+<label for="ve-name">View name</label><input id="ve-name" maxlength="256" autocomplete="off">
+<button type="button" id="ve-load">Read target</button>
+<button type="button" id="ve-reset" hidden>Choose another target</button>
+<div id="ve-fields" hidden>
+<label for="ve-map">JavaScript map function</label><textarea id="ve-map" placeholder="function (doc) { emit(doc._id, 1); }" rows="5" maxlength="16384" spellcheck="false" autocomplete="off"></textarea>
+<label for="ve-reduce">Reduce</label><select id="ve-reduce"><option value="">None</option><option>_count</option><option>_sum</option><option>_stats</option></select>
+<button type="button" id="ve-review">Review change</button>
+</div>
+<p id="ve-status" role="status"></p>
+<pre id="ve-current" tabindex="0" hidden></pre>
+<button type="button" id="ve-accept" hidden>Use the freshly read version and discard the previous draft</button>
+<div class="ve-buttons">
+<button type="button" id="ve-back" hidden>Back to editing</button>
+<button type="button" id="ve-confirm" hidden>Confirm view change</button>
+</div>
+</details>
 </details>
 <details id="indexes" hidden>
 <summary>Mango indexes</summary>

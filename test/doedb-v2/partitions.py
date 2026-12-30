@@ -108,7 +108,7 @@ def exercise(page, f):
     expect(matches).to_have_count(0)
     editor.fill(query)
 
-    page.locator("#views summary").press("Enter")
+    page.locator("#views > summary").press("Enter")
     page.locator("#discover-views").click()
     picker = page.locator("#named-view option")
     expect(picker).to_have_count(1)

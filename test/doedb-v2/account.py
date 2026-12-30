@@ -259,7 +259,7 @@ def restored_drafts(browser, location, switch):
     query = '{"selector":{"typed":9007199254740993}}'
     key = '["typed  key"]'
     page.locator("#query").fill(query)
-    page.locator("#views summary").click()
+    page.locator("#views > summary").click()
     page.locator("#discover-views").click()
     page.locator("#view-key").fill(key)
     page.goto(base + "/_utils/v2/")

@@ -18,6 +18,15 @@ function enableViews() {
   let pending;
   panel.hidden = false;
 
+  if (partition === null) {
+    const openTarget = enableViewEditor(clearChoices);
+    get("edit-selected-view").hidden = false;
+    get("edit-selected-view").onclick = () => {
+      const choice = choices[picker.selectedIndex];
+      if (choice) openTarget(choice.name, choice.view);
+    };
+  }
+
   function setBusy(busy) {
     output.setAttribute("aria-busy", String(busy));
     for (const button of [get("discover-views"), more, get("run-view")]) {

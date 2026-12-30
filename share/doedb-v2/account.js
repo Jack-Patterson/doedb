@@ -13,7 +13,7 @@ function workspaceCurrent(generation = workspaceGeneration) {
 // A workspace belongs to the name (or guest null) returned on entry. Only the
 // session transport itself uses an unguarded request. Local cancellation is
 // different from a failed identity check: canceling a panel need not retire it.
-let workspaceCaller, documentDrafts = () => [];
+let workspaceCaller, documentDrafts = () => [], viewDrafts = () => [];
 async function verifyWorkspaceCaller(generation, signal) {
   function current() { return workspaceCurrent(generation) && !signal?.aborted; }
   if (!current()) throw new Error("Request canceled.");
@@ -89,9 +89,9 @@ function enableWorkspaceAccount() {
   let caller, check, held = [], started = false, loading = false, suspended = true, cached = false;
   let writeNotice = "", retirementReason = "";
   document.addEventListener("input", event => {
-    if (!event.target.closest("dialog") && event.target.matches("main textarea, #db-name")) edited.add(event.target);
+    if (!event.target.closest("dialog, #ve-panel") && event.target.matches("main textarea, #db-name")) edited.add(event.target);
   });
-  const drafts = () => [...edited].filter(el => el.isConnected).concat(documentDrafts());
+  const drafts = () => [...edited].filter(el => el.isConnected).concat(documentDrafts(), viewDrafts());
 
   function leave(value) {
     if ((held.length || drafts().length || document.querySelector('input[type=file]')?.files?.length) &&

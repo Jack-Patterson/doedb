@@ -31,6 +31,21 @@ function routableDatabase(name) {
   return name.trim() !== "" && name !== "." && name !== ".." && !/[\u0000-\u001f\u007f]/.test(name);
 }
 
+async function boundedJsonText(response) {
+  const reader = response.body.getReader(), decoder = new TextDecoder("utf-8", {fatal: true});
+  let count = 0, text = "";
+  while (true) {
+    const {done, value} = await reader.read();
+    if (done) return text + decoder.decode();
+    count += value.byteLength;
+    if (count > 256 * 1024) {
+      await reader.cancel();
+      throw new Error("This response exceeds the 256 KiB inspection limit.");
+    }
+    text += decoder.decode(value, {stream: true});
+  }
+}
+
 async function read(path, raw = false) {
   const {response, value} = await workspaceRequest(new URL("../../" + path, location.href),
     {headers: {Accept: "application/json"}, signal: workspaceRetired.signal});
@@ -58,6 +73,12 @@ function originalKey(key) {
 
 function firstMember(object, name) {
   return Object.entries(object).find(([key]) => originalKey(key) === name)?.[1];
+}
+
+function uniqueMembers(value) {
+  if (!value || typeof value !== "object") return true;
+  const keys = Object.keys(value);
+  return new Set(keys.map(originalKey)).size === keys.length && Object.values(value).every(uniqueMembers);
 }
 
 function formatDocument(value, indent = 2) {

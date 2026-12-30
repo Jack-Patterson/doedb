@@ -175,3 +175,10 @@ li :focus-visible {outline-offset:-3px}
 #account-recovery textarea {display:block;width:100%}
 body.account-covered > main,body.account-covered > main dialog,body.account-covered > main dialog::backdrop {visibility:hidden}
 body.account-covered > main {position:absolute;pointer-events:none}
+
+#ve-panel {margin-top:.75rem;border-top:1px solid var(--line);padding-top:.65rem}
+#ve-panel label {display:block;margin-top:.5rem}
+#ve-panel input,#ve-panel select {max-width:100%}
+#ve-status,#ve-current {overflow-wrap:anywhere}
+#ve-current {white-space:pre-wrap;max-height:16rem;overflow:auto}
+.ve-buttons {display:flex;flex-wrap:wrap;gap:.5rem}

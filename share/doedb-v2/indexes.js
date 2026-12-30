@@ -84,12 +84,6 @@ function enableIndexes() {
     }
   }
 
-  function uniqueMembers(value) {
-    if (!value || typeof value !== "object") return true;
-    const keys = Object.keys(value);
-    return new Set(keys.map(originalKey)).size === keys.length && Object.values(value).every(uniqueMembers);
-  }
-
   review.onclick = () => {
     if (!fresh || phase !== "edit") return;
     try {
