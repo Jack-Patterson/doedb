@@ -319,11 +319,15 @@ def exercise(browser, f):
 
         # A session report pointing elsewhere must never redirect user operations.
         captured = len(requests)
+        # Capture this cookie session once. A fetch inside the route handler
+        # can outlive page reload or unroute while the directory is loading.
+        native = page.request.get(base + "/_session")
+        assert native.ok
+        body = native.json()
+        assert body["userCtx"]["name"] == admin
+        body["info"]["authentication_db"] = "different-store"
         def custom(route):
-            r = route.fetch()
-            body = r.json()
-            body["info"]["authentication_db"] = "different-store"
-            route.fulfill(response=r, json=body)
+            route.fulfill(json=body)
         page.route("**/_session", custom)
         page.reload()
         toggle.click()

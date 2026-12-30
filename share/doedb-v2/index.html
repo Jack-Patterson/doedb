@@ -26,6 +26,7 @@
 <script defer src="page-export.js"></script>
 <script defer src="documents.js"></script>
 <script defer src="explorer.js"></script>
+<script defer src="section-nav.js"></script>
 <script defer src="workspace.js"></script>
 </head>
 <body>
@@ -33,137 +34,18 @@
 <main>
 <nav aria-label="Breadcrumb" id="trail"></nav>
 <div class="heading"><h1></h1><p id="identity"></p></div>
+<div class="workspace-layout">
+<nav id="section-nav" aria-label="Workspace sections" hidden>
+<p>On this page</p>
+<button type="button" aria-controls="browse-group">Documents</button>
+<button type="button" aria-controls="query-group">Queries</button>
+<button type="button" aria-controls="activity-group">Activity</button>
+<button type="button" aria-controls="manage-group">Management</button>
+</nav>
+<div class="workspace-content">
+<div id="browse-group" class="workspace-group">
 <form id="open" hidden><label for="database">Open a database by name</label><div class="fields"><input id="database" required placeholder="Database name" spellcheck="false" autocapitalize="none"><button>Open database</button></div></form>
-<div id="db-create" hidden>
-<button type="button" id="start-db">Create database</button>
-<section id="db-options" aria-labelledby="db-heading" hidden>
-<h2 id="db-heading">Create an application database</h2>
-<p>The server checks administrator access. Shards and replicas use server defaults.</p>
-<label for="db-name">New database name</label>
-<input id="db-name" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="db-name-help">
-<p id="db-name-help">Start with a lowercase letter. Use lowercase letters, digits, _, $, (, ), + or -. Separate namespaces with a slash.</p>
-<label for="db-kind">Database type</label>
-<select id="db-kind"><option value="ordinary">Ordinary</option><option value="partitioned">Partitioned</option></select>
-<p>Partitioned databases require a partition prefix on document IDs.</p>
-<button type="button" id="review-db">Review creation</button>
-<button type="button" id="cancel-db">Cancel</button>
-</section>
-<p id="db-message" aria-live="polite"></p>
-<div id="db-confirm" hidden>
-<button type="button" id="back-db">Back</button>
-<button type="button" id="commit-db" aria-describedby="db-message">Confirm creation</button>
-</div>
-<button type="button" id="read-db" hidden>Check current database</button>
-</div>
-<details id="active-tasks" hidden>
-<summary>Active tasks</summary>
-<p>Refresh for a snapshot of work reported by responding nodes. Replication and unrecognized task types show counts only.</p>
-<button type="button" id="tasks-refresh">Refresh tasks</button>
-<button type="button" id="tasks-cancel" hidden>Cancel read</button>
-<p id="tasks-status" role="status"></p>
-<div id="tasks-results"></div>
-<p><a href="../#activetasks">Active tasks in classic</a> · <a href="../#replication">Individual replication jobs in classic</a></p>
-</details>
-<details id="replication-status" hidden>
-<summary>Replication status</summary>
-<p>See how many replication jobs the scheduler reports. <a href="../#replication">Open individual jobs in classic</a></p>
-<button type="button" id="replication-refresh">Refresh status</button>
-<p id="replication-message" role="status"></p>
-<div id="replication-counts" hidden>
-<div><h2>Responding nodes</h2>
-<dl><div><dt>Scheduled jobs</dt><dd id="replication-scheduled"></dd></div></dl></div>
-<div><h2>This node</h2>
-<dl><div><dt>Running</dt><dd id="replication-running"></dd></div><div><dt>Pending</dt><dd id="replication-pending"></dd></div><div><dt>Crashed</dt><dd id="replication-crashed"></dd></div></dl></div>
-<p>Local counts are sampled separately and can lag behind the scheduler.</p>
-</div>
-</details>
-<details id="replication-jobs" hidden>
-<summary>Individual replication jobs</summary>
-<p>Read up to five jobs per page from responding scheduler nodes. The native response can contain private endpoint and job details. This monitor displays only run status, times and counters.</p>
-<div class="job-actions">
-<button type="button" id="jobs-refresh">Read jobs</button>
-<button type="button" id="jobs-cancel" hidden>Cancel read</button>
-<button type="button" id="jobs-first" hidden>First page</button>
-<button type="button" id="jobs-prev" hidden>Previous page</button>
-<button type="button" id="jobs-next" hidden>Next page</button>
-</div>
-<p id="jobs-status" role="status"></p>
-<div id="jobs-results"></div>
-<p>Job numbers are positions in this read and may move between pages or refreshes. The monitor covers the first 100 positions. <a href="../#replication">Identify or manage replications in classic</a>.</p>
-</details>
-<template id="users-template">
-<details id="user-directory">
-<summary>Ordinary accounts</summary>
-<p>Select an account to inspect its stored roles, or create an ordinary account. Database access depends on its security settings.</p>
-<p id="users-status" role="status"></p>
-<div id="users-tools" hidden>
-<button type="button" id="users-refresh">Refresh names</button>
-<section id="users-snapshot" aria-labelledby="users-role-heading" hidden>
-<h3 id="users-role-heading" tabindex="-1">Stored application roles</h3>
-<dl><dt>Account document</dt><dd><code id="users-account-id"></code></dd>
-<dt>Revision read</dt><dd><code id="users-revision"></code></dd></dl>
-<ul id="users-role-values" aria-label="Stored roles"></ul>
-<p>This snapshot shows the role strings on the local account. Database security settings also determine access.</p>
-</section>
-<ul id="users-names" aria-label="Account document names"></ul>
-<button type="button" id="users-next" hidden>Next names</button>
-<button type="button" id="users-start">New ordinary account</button>
-</div>
-<div id="users-edit" hidden>
-<label>Account name<input id="users-name" maxlength="160" autocomplete="off" spellcheck="false" autocapitalize="none"></label>
-<label>Application roles (optional, comma-separated)<input id="users-roles" maxlength="512" autocomplete="off" spellcheck="false"></label>
-<button type="button" id="users-review">Review account</button>
-</div>
-<div id="users-confirm" hidden>
-<p id="users-target"></p>
-<label>New account password<input id="users-password" type="password" maxlength="1024" autocomplete="new-password"></label>
-<button type="button" id="users-send">Confirm creation</button>
-</div>
-<button type="button" id="users-cancel" hidden>Cancel</button>
-<button type="button" id="users-check" hidden>Check previous creation</button>
-<button type="button" id="users-dismiss" hidden>Acknowledge observation</button>
-</details>
-</template>
-<details id="db-info" hidden><summary>Database details</summary><p aria-live="polite"></p><form class="partition-picker" hidden><label>Open a partition by ID<input required autocomplete="off" autocapitalize="none" spellcheck="false"></label><button type="submit">Open partition</button></form></details>
-<details id="changes" hidden>
-<summary>Database changes</summary>
-<p>Read up to 20 changes across this database, starting at the beginning. A later edit can replace an earlier change for the same document.</p>
-<button type="button" id="changes-start">Read first page</button>
-<p role="status" id="changes-status"></p>
-<ol id="changes-rows" aria-label="Change rows"></ol>
-<details id="changes-checkpoint" hidden><summary>Page checkpoint</summary><code id="changes-cursor"></code></details>
-<button type="button" id="changes-next" hidden>Read next page</button>
-<a id="changes-classic" href="../">Open changes in classic</a>
-</details>
-<details id="maintenance" hidden>
-<summary>Database maintenance</summary>
-<p>Inspect storage or request compaction for this database or one design’s view indexes. Database and server administrators can request compaction. The server checks access when you submit.</p>
-<label for="maint-scope">Maintenance target</label>
-<select id="maint-scope"><option value="db">Database files</option><option value="design">Design view indexes</option></select>
-<label id="maint-design-label" hidden>Design name (without _design/)<input id="maint-design" maxlength="256" autocomplete="off" spellcheck="false"></label>
-<button type="button" id="maint-read">Refresh storage status</button>
-<dl id="maint-facts"></dl>
-<p role="status" id="maint-status"></p>
-<button type="button" id="maint-review" hidden>Review compaction</button>
-<div id="maint-confirmation" hidden>
-<p id="maint-warning"></p>
-<button type="button" id="maint-cancel">Cancel</button>
-<button type="button" id="maint-send" aria-describedby="maint-warning">Confirm compaction</button>
-</div>
-<button type="button" id="maint-dismiss" hidden>Acknowledge status</button>
-</details>
 <div id="partition-scope" hidden><strong></strong> · <a>All database documents</a><form class="partition-picker"><label>Open a partition by ID<input required autocomplete="off" autocapitalize="none" spellcheck="false"></label><button type="submit">Open partition</button></form></div>
-<details id="security" hidden>
-<summary>Database permissions</summary>
-<p>Inspect administrator and member lists. Use the classic interface to change database permissions.</p>
-<button type="button" id="security-read">Read permissions</button>
-<p id="security-status" aria-live="polite"></p>
-<div id="security-data" hidden>
-<dl id="security-summary"></dl>
-<details id="security-raw"><summary>Security snapshot (raw JSON)</summary>
-<pre id="security-object" tabindex="0" role="region" aria-label="Security snapshot"></pre></details>
-</div>
-</details>
 <form id="signin" method="post" action="../../_session" aria-labelledby="signin-title" hidden>
 <h2 id="signin-title">Sign in to this workspace</h2>
 <div class="credentials">
@@ -175,119 +57,9 @@
 <p id="signin-status" aria-live="polite"></p>
 <a href="../#/login">Sign in through the classic interface</a>
 </form>
-<details id="explain" hidden>
-<summary>Query documents</summary>
-<p>Run a Mango query to read matching documents, or explain it to inspect the proposed index plan.</p>
-<p id="partition-query-limit" hidden>For partition results, include a limit from 1 to 50 in the query.</p>
-<button type="button" id="builder-toggle" aria-expanded="false" aria-controls="builder-panel">Build filters</button>
-<section id="builder-panel" aria-label="Mango filter builder" hidden>
-<p>Match all filters. Use dots for nested fields. Preview your query before putting it in the editor.</p>
-<div id="builder-filters"></div>
-<template id="builder-row"><fieldset><legend>Filter</legend><div class="builder-fields">
-<label>Field path<input class="builder-path" maxlength="200" placeholder="station.reading" autocomplete="off" spellcheck="false"></label>
-<label>Operator<select class="builder-op"><option value="$eq">Equals</option><option value="$ne">Does not equal</option><option value="$gt">Greater than</option><option value="$gte">At least</option><option value="$lt">Less than</option><option value="$lte">At most</option><option value="$exists">Exists</option><option value="$in">In list</option></select></label>
-<label>Value type<select class="builder-type"><option>Text</option><option>Number</option><option>True</option><option>False</option><option>Null</option><option>Array</option></select></label>
-<label>Value<input class="builder-value" maxlength="2048" autocomplete="off" spellcheck="false"></label>
-<button type="button">Remove</button></div></fieldset></template>
-<div class="builder-actions"><button type="button" id="builder-add">Add filter</button>
-<label>Page limit<input id="builder-limit" inputmode="numeric" maxlength="2" value="20" autocomplete="off"></label>
-<button type="button" id="builder-generate" disabled>Preview JSON</button></div>
-<p id="builder-message" aria-live="polite"></p>
-<div id="builder-review" hidden><pre id="builder-preview" tabindex="0" role="region" aria-label="Query preview"></pre>
-<button type="button" id="builder-apply">Insert preview into editor</button></div></section>
-<label for="query">Mango query JSON</label>
-<p id="stats-help">To measure a Find page, include <code>"execution_stats": true</code> in the query.</p>
-<textarea id="query" aria-describedby="stats-help" rows="4" autocomplete="off" spellcheck="false" placeholder='{"selector": {}}'></textarea>
-<button id="plan" type="button">Explain query</button>
-<button id="run-query" type="button">Run query</button>
-<p id="plan-status" aria-live="polite"></p>
-<div id="plan-results"></div>
-<p id="paging-note">Mango plans each page independently. Changes to documents, indexes or the selected plan can repeat or skip matches. Restart the query after a change. Remove any bookmark in the editor first.</p>
-<p id="find-status" aria-live="polite"></p>
-<div id="find-results"></div>
-<button id="more-matches" type="button" aria-describedby="paging-note" hidden>Next results page</button>
-</details>
-<details id="views" hidden>
-<summary>Named views</summary>
-<p id="view-scope">V2 runs database-wide views. Discovery also lists views that require a partition. Open a partition under Database details, or use the <a href="../">classic interface</a>.</p>
-<button id="discover-views" type="button">Discover views</button>
-<button id="next-designs" type="button" hidden>Next design documents</button>
-<div id="view-controls" hidden>
-<label for="named-view">Design document and view</label><select id="named-view" aria-describedby="view-scope"></select>
-<label for="view-mode">Show</label><select id="view-mode"></select>
-<div class="view-options">
-<div><label for="view-filter">Keys</label><select id="view-filter"><option value="exact">Any or exact key</option><option value="range">Key range</option></select></div>
-<div><label for="view-direction">Direction</label><select id="view-direction"><option value="asc">Ascending</option><option value="desc">Descending</option></select></div>
-</div>
-<div id="view-exact"><label for="view-key">Exact key (optional JSON)</label>
-<textarea id="view-key" rows="2" spellcheck="false" autocomplete="off" placeholder='For example, ["north", 7]'></textarea>
-</div>
-<div id="view-range" hidden>
-<p id="view-range-help">Start with the lower key for ascending order or the higher key for descending order. Leave a bound blank for an open end. Type null to match the JSON null key.</p>
-<div class="view-options">
-<div><label for="view-start">Start key</label><textarea id="view-start" rows="2" spellcheck="false" autocomplete="off" aria-describedby="view-range-help"></textarea></div>
-<div><label for="view-end">End key</label><textarea id="view-end" rows="2" spellcheck="false" autocomplete="off" aria-describedby="view-range-help"></textarea></div>
-</div>
-<label><input type="checkbox" id="view-include-end" checked disabled> Include the end key</label>
-</div>
-<p id="view-page-help">Each live page shows up to 50 rows. Document or view changes can move, repeat or skip rows. Larger offsets cost more to read. Run view starts again at the first page.</p>
-<button id="run-view" type="button">Run view</button>
-<button id="edit-selected-view" type="button" hidden>Manage selected view</button>
-</div>
-<button id="cancel-view" type="button" hidden>Cancel read</button>
-<p id="view-status" aria-live="polite"></p>
-<div id="view-pages" role="group" aria-label="View result pages" aria-describedby="view-page-help" hidden>
-<button id="previous-view-page" type="button">Previous page</button>
-<button id="next-view-page" type="button">Next page</button>
-</div>
-<div id="view-results"></div>
-<details id="ve-panel" hidden>
-<summary>Manage a named view</summary>
-<p>Changes affect the design document across this database. New designs inherit the database’s partition setting. The server authorizes each change. Use <a href="../">classic</a> for custom reducers, edits to attached designs or conflict management.</p>
-<label for="ve-design">Design name (without _design/)</label><input id="ve-design" maxlength="256" autocomplete="off">
-<label for="ve-name">View name</label><input id="ve-name" maxlength="256" autocomplete="off">
-<button type="button" id="ve-load">Read target</button>
-<button type="button" id="ve-reset" hidden>Choose another target</button>
-<div id="ve-fields" hidden>
-<label for="ve-map">JavaScript map function</label><textarea id="ve-map" placeholder="function (doc) { emit(doc._id, 1); }" rows="5" maxlength="16384" spellcheck="false" autocomplete="off"></textarea>
-<label for="ve-reduce">Reduce</label><select id="ve-reduce"><option value="">None</option><option>_count</option><option>_sum</option><option>_stats</option></select>
-<button type="button" id="ve-review">Review change</button>
-<button type="button" id="ve-remove" hidden>Review removal…</button>
-</div>
-<p id="ve-status" role="status"></p>
-<pre id="ve-current" tabindex="0" hidden></pre>
-<button type="button" id="ve-accept" hidden>Use the freshly read version and discard the previous draft</button>
-<section id="ve-removal" aria-label="Saved view removal" hidden>
-<dl id="ve-removal-target"></dl>
-<p>Queries using this named view will stop working. The design document stays in the database, including when its last view is removed.</p>
-</section>
-<div class="ve-buttons">
-<button type="button" id="ve-back" hidden>Back to editing</button>
-<button type="button" id="ve-confirm" hidden>Confirm view change</button>
-</div>
-</details>
-</details>
-<details id="indexes" hidden>
-<summary>Mango indexes</summary>
-<button type="button" id="refresh-indexes">Refresh inventory</button>
-<p id="inventory-status" aria-live="polite"></p>
-<div id="index-list"></div>
-<h2>Define a JSON index</h2>
-<p>Enter an index with a fields array. You can include a name and partitioned flag. Mango derives the design document from the request. Submitting may update an existing index and normally requires database administrator access. Manage existing indexes in the <a href="../">classic interface</a>.</p>
-<label for="index-body">Index request JSON</label>
-<textarea id="index-body" rows="4" autocomplete="off" spellcheck="false" placeholder='{"index":{"fields":["reading"]},"name":"by-reading"}'></textarea>
-<button type="button" id="review-index">Review request</button>
-<div id="index-confirmation" hidden>
-<p id="index-question"></p>
-<button type="button" id="cancel-index">Cancel</button>
-<button type="button" id="create-index" aria-describedby="index-question">Confirm index request</button>
-</div>
-<p id="index-status" aria-live="polite"></p>
-<button type="button" id="checked-indexes" hidden>I reviewed the refreshed inventory</button>
-</details>
 <div id="panes">
 <section aria-labelledby="section">
-<div class="pane-header"><h2 id="section"></h2><p id="status" role="status">Loading…</p></div>
+<div class="pane-header"><h2 id="section" tabindex="-1"></h2><p id="status" role="status">Loading…</p></div>
 <button id="jump" hidden>Jump to inspector</button>
 <form id="locate-document" hidden>
 <label for="locate-id">Document ID or prefix</label>
@@ -399,6 +171,257 @@
 <p id="edit-hint" class="edit-hint" aria-live="polite" hidden></p>
 <button class="document-action" aria-describedby="edit-hint" id="edit-document" hidden>Edit document</button>
 <button class="document-action" id="reload-document" hidden>Reload document</button></section>
+</div>
+</div>
+<div id="query-group" class="workspace-group" hidden>
+<h2 class="group-heading" tabindex="-1">Queries</h2>
+<details id="explain" hidden>
+<summary>Query documents</summary>
+<p>Run a Mango query to read matching documents, or explain it to inspect the proposed index plan.</p>
+<p id="partition-query-limit" hidden>For partition results, include a limit from 1 to 50 in the query.</p>
+<button type="button" id="builder-toggle" aria-expanded="false" aria-controls="builder-panel">Build filters</button>
+<section id="builder-panel" aria-label="Mango filter builder" hidden>
+<p>Match all filters. Use dots for nested fields. Preview your query before putting it in the editor.</p>
+<div id="builder-filters"></div>
+<template id="builder-row"><fieldset><legend>Filter</legend><div class="builder-fields">
+<label>Field path<input class="builder-path" maxlength="200" placeholder="station.reading" autocomplete="off" spellcheck="false"></label>
+<label>Operator<select class="builder-op"><option value="$eq">Equals</option><option value="$ne">Does not equal</option><option value="$gt">Greater than</option><option value="$gte">At least</option><option value="$lt">Less than</option><option value="$lte">At most</option><option value="$exists">Exists</option><option value="$in">In list</option></select></label>
+<label>Value type<select class="builder-type"><option>Text</option><option>Number</option><option>True</option><option>False</option><option>Null</option><option>Array</option></select></label>
+<label>Value<input class="builder-value" maxlength="2048" autocomplete="off" spellcheck="false"></label>
+<button type="button">Remove</button></div></fieldset></template>
+<div class="builder-actions"><button type="button" id="builder-add">Add filter</button>
+<label>Page limit<input id="builder-limit" inputmode="numeric" maxlength="2" value="20" autocomplete="off"></label>
+<button type="button" id="builder-generate" disabled>Preview JSON</button></div>
+<p id="builder-message" aria-live="polite"></p>
+<div id="builder-review" hidden><pre id="builder-preview" tabindex="0" role="region" aria-label="Query preview"></pre>
+<button type="button" id="builder-apply">Insert preview into editor</button></div></section>
+<label for="query">Mango query JSON</label>
+<p id="stats-help">To measure a Find page, include <code>"execution_stats": true</code> in the query.</p>
+<textarea id="query" aria-describedby="stats-help" rows="4" autocomplete="off" spellcheck="false" placeholder='{"selector": {}}'></textarea>
+<button id="plan" type="button">Explain query</button>
+<button id="run-query" type="button">Run query</button>
+<p id="plan-status" aria-live="polite"></p>
+<div id="plan-results"></div>
+<p id="paging-note">Mango plans each page independently. Changes to documents, indexes or the selected plan can repeat or skip matches. Restart the query after a change. Remove any bookmark in the editor first.</p>
+<p id="find-status" aria-live="polite"></p>
+<div id="find-results"></div>
+<button id="more-matches" type="button" aria-describedby="paging-note" hidden>Next results page</button>
+</details>
+<details id="views" hidden>
+<summary>Named views</summary>
+<p id="view-scope">V2 runs database-wide views. Discovery also lists views that require a partition. Open a partition under Database details, or use the <a href="../">classic interface</a>.</p>
+<button id="discover-views" type="button">Discover views</button>
+<button id="next-designs" type="button" hidden>Next design documents</button>
+<div id="view-controls" hidden>
+<label for="named-view">Design document and view</label><select id="named-view" aria-describedby="view-scope"></select>
+<label for="view-mode">Show</label><select id="view-mode"></select>
+<div class="view-options">
+<div><label for="view-filter">Keys</label><select id="view-filter"><option value="exact">Any or exact key</option><option value="range">Key range</option></select></div>
+<div><label for="view-direction">Direction</label><select id="view-direction"><option value="asc">Ascending</option><option value="desc">Descending</option></select></div>
+</div>
+<div id="view-exact"><label for="view-key">Exact key (optional JSON)</label>
+<textarea id="view-key" rows="2" spellcheck="false" autocomplete="off" placeholder='For example, ["north", 7]'></textarea>
+</div>
+<div id="view-range" hidden>
+<p id="view-range-help">Start with the lower key for ascending order or the higher key for descending order. Leave a bound blank for an open end. Type null to match the JSON null key.</p>
+<div class="view-options">
+<div><label for="view-start">Start key</label><textarea id="view-start" rows="2" spellcheck="false" autocomplete="off" aria-describedby="view-range-help"></textarea></div>
+<div><label for="view-end">End key</label><textarea id="view-end" rows="2" spellcheck="false" autocomplete="off" aria-describedby="view-range-help"></textarea></div>
+</div>
+<label><input type="checkbox" id="view-include-end" checked disabled> Include the end key</label>
+</div>
+<p id="view-page-help">Each live page shows up to 50 rows. Document or view changes can move, repeat or skip rows. Larger offsets cost more to read. Run view starts again at the first page.</p>
+<button id="run-view" type="button">Run view</button>
+<button id="edit-selected-view" type="button" hidden>Manage selected view</button>
+</div>
+<button id="cancel-view" type="button" hidden>Cancel read</button>
+<p id="view-status" aria-live="polite"></p>
+<div id="view-pages" role="group" aria-label="View result pages" aria-describedby="view-page-help" hidden>
+<button id="previous-view-page" type="button">Previous page</button>
+<button id="next-view-page" type="button">Next page</button>
+</div>
+<div id="view-results"></div>
+<details id="ve-panel" hidden>
+<summary>Manage a named view</summary>
+<p>Changes affect the design document across this database. New designs inherit the database’s partition setting. The server authorizes each change. Use <a href="../">classic</a> for custom reducers, edits to attached designs or conflict management.</p>
+<label for="ve-design">Design name (without _design/)</label><input id="ve-design" maxlength="256" autocomplete="off">
+<label for="ve-name">View name</label><input id="ve-name" maxlength="256" autocomplete="off">
+<button type="button" id="ve-load">Read target</button>
+<button type="button" id="ve-reset" hidden>Choose another target</button>
+<div id="ve-fields" hidden>
+<label for="ve-map">JavaScript map function</label><textarea id="ve-map" placeholder="function (doc) { emit(doc._id, 1); }" rows="5" maxlength="16384" spellcheck="false" autocomplete="off"></textarea>
+<label for="ve-reduce">Reduce</label><select id="ve-reduce"><option value="">None</option><option>_count</option><option>_sum</option><option>_stats</option></select>
+<button type="button" id="ve-review">Review change</button>
+<button type="button" id="ve-remove" hidden>Review removal…</button>
+</div>
+<p id="ve-status" role="status"></p>
+<pre id="ve-current" tabindex="0" hidden></pre>
+<button type="button" id="ve-accept" hidden>Use the freshly read version and discard the previous draft</button>
+<section id="ve-removal" aria-label="Saved view removal" hidden>
+<dl id="ve-removal-target"></dl>
+<p>Queries using this named view will stop working. The design document stays in the database, including when its last view is removed.</p>
+</section>
+<div class="ve-buttons">
+<button type="button" id="ve-back" hidden>Back to editing</button>
+<button type="button" id="ve-confirm" hidden>Confirm view change</button>
+</div>
+</details>
+</details>
+<details id="indexes" hidden>
+<summary>Mango indexes</summary>
+<button type="button" id="refresh-indexes">Refresh inventory</button>
+<p id="inventory-status" aria-live="polite"></p>
+<div id="index-list"></div>
+<h2>Define a JSON index</h2>
+<p>Enter an index with a fields array. You can include a name and partitioned flag. Mango derives the design document from the request. Submitting may update an existing index and normally requires database administrator access. Manage existing indexes in the <a href="../">classic interface</a>.</p>
+<label for="index-body">Index request JSON</label>
+<textarea id="index-body" rows="4" autocomplete="off" spellcheck="false" placeholder='{"index":{"fields":["reading"]},"name":"by-reading"}'></textarea>
+<button type="button" id="review-index">Review request</button>
+<div id="index-confirmation" hidden>
+<p id="index-question"></p>
+<button type="button" id="cancel-index">Cancel</button>
+<button type="button" id="create-index" aria-describedby="index-question">Confirm index request</button>
+</div>
+<p id="index-status" aria-live="polite"></p>
+<button type="button" id="checked-indexes" hidden>I reviewed the refreshed inventory</button>
+</details>
+</div>
+<div id="activity-group" class="workspace-group" hidden>
+<h2 class="group-heading" tabindex="-1">Activity</h2>
+<details id="changes" hidden>
+<summary>Database changes</summary>
+<p>Read up to 20 changes across this database, starting at the beginning. A later edit can replace an earlier change for the same document.</p>
+<button type="button" id="changes-start">Read first page</button>
+<p role="status" id="changes-status"></p>
+<ol id="changes-rows" aria-label="Change rows"></ol>
+<details id="changes-checkpoint" hidden><summary>Page checkpoint</summary><code id="changes-cursor"></code></details>
+<button type="button" id="changes-next" hidden>Read next page</button>
+<a id="changes-classic" href="../">Open changes in classic</a>
+</details>
+<details id="active-tasks" hidden>
+<summary>Active tasks</summary>
+<p>Refresh for a snapshot of work reported by responding nodes. Replication and unrecognized task types show counts only.</p>
+<button type="button" id="tasks-refresh">Refresh tasks</button>
+<button type="button" id="tasks-cancel" hidden>Cancel read</button>
+<p id="tasks-status" role="status"></p>
+<div id="tasks-results"></div>
+<p><a href="../#activetasks">Active tasks in classic</a> · <a href="../#replication">Individual replication jobs in classic</a></p>
+</details>
+<details id="replication-status" hidden>
+<summary>Replication status</summary>
+<p>See how many replication jobs the scheduler reports. <a href="../#replication">Open individual jobs in classic</a></p>
+<button type="button" id="replication-refresh">Refresh status</button>
+<p id="replication-message" role="status"></p>
+<div id="replication-counts" hidden>
+<div><h2>Responding nodes</h2>
+<dl><div><dt>Scheduled jobs</dt><dd id="replication-scheduled"></dd></div></dl></div>
+<div><h2>This node</h2>
+<dl><div><dt>Running</dt><dd id="replication-running"></dd></div><div><dt>Pending</dt><dd id="replication-pending"></dd></div><div><dt>Crashed</dt><dd id="replication-crashed"></dd></div></dl></div>
+<p>Local counts are sampled separately and can lag behind the scheduler.</p>
+</div>
+</details>
+<details id="replication-jobs" hidden>
+<summary>Individual replication jobs</summary>
+<p>Read up to five jobs per page from responding scheduler nodes. The native response can contain private endpoint and job details. This monitor displays only run status, times and counters.</p>
+<div class="job-actions">
+<button type="button" id="jobs-refresh">Read jobs</button>
+<button type="button" id="jobs-cancel" hidden>Cancel read</button>
+<button type="button" id="jobs-first" hidden>First page</button>
+<button type="button" id="jobs-prev" hidden>Previous page</button>
+<button type="button" id="jobs-next" hidden>Next page</button>
+</div>
+<p id="jobs-status" role="status"></p>
+<div id="jobs-results"></div>
+<p>Job numbers are positions in this read and may move between pages or refreshes. The monitor covers the first 100 positions. <a href="../#replication">Identify or manage replications in classic</a>.</p>
+</details>
+</div>
+<div id="manage-group" class="workspace-group" hidden>
+<h2 class="group-heading" tabindex="-1">Management</h2>
+<details id="db-info" hidden><summary>Database details</summary><p aria-live="polite"></p><form class="partition-picker" hidden><label>Open a partition by ID<input required autocomplete="off" autocapitalize="none" spellcheck="false"></label><button type="submit">Open partition</button></form></details>
+<details id="security" hidden>
+<summary>Database permissions</summary>
+<p>Inspect administrator and member lists. Use the classic interface to change database permissions.</p>
+<button type="button" id="security-read">Read permissions</button>
+<p id="security-status" aria-live="polite"></p>
+<div id="security-data" hidden>
+<dl id="security-summary"></dl>
+<details id="security-raw"><summary>Security snapshot (raw JSON)</summary>
+<pre id="security-object" tabindex="0" role="region" aria-label="Security snapshot"></pre></details>
+</div>
+</details>
+<details id="maintenance" hidden>
+<summary>Database maintenance</summary>
+<p>Inspect storage or request compaction for this database or one design’s view indexes. Database and server administrators can request compaction. The server checks access when you submit.</p>
+<label for="maint-scope">Maintenance target</label>
+<select id="maint-scope"><option value="db">Database files</option><option value="design">Design view indexes</option></select>
+<label id="maint-design-label" hidden>Design name (without _design/)<input id="maint-design" maxlength="256" autocomplete="off" spellcheck="false"></label>
+<button type="button" id="maint-read">Refresh storage status</button>
+<dl id="maint-facts"></dl>
+<p role="status" id="maint-status"></p>
+<button type="button" id="maint-review" hidden>Review compaction</button>
+<div id="maint-confirmation" hidden>
+<p id="maint-warning"></p>
+<button type="button" id="maint-cancel">Cancel</button>
+<button type="button" id="maint-send" aria-describedby="maint-warning">Confirm compaction</button>
+</div>
+<button type="button" id="maint-dismiss" hidden>Acknowledge status</button>
+</details>
+<div id="db-create" hidden>
+<button type="button" id="start-db">Create database</button>
+<section id="db-options" aria-labelledby="db-heading" hidden>
+<h2 id="db-heading">Create an application database</h2>
+<p>The server checks administrator access. Shards and replicas use server defaults.</p>
+<label for="db-name">New database name</label>
+<input id="db-name" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="db-name-help">
+<p id="db-name-help">Start with a lowercase letter. Use lowercase letters, digits, _, $, (, ), + or -. Separate namespaces with a slash.</p>
+<label for="db-kind">Database type</label>
+<select id="db-kind"><option value="ordinary">Ordinary</option><option value="partitioned">Partitioned</option></select>
+<p>Partitioned databases require a partition prefix on document IDs.</p>
+<button type="button" id="review-db">Review creation</button>
+<button type="button" id="cancel-db">Cancel</button>
+</section>
+<p id="db-message" aria-live="polite"></p>
+<div id="db-confirm" hidden>
+<button type="button" id="back-db">Back</button>
+<button type="button" id="commit-db" aria-describedby="db-message">Confirm creation</button>
+</div>
+<button type="button" id="read-db" hidden>Check current database</button>
+</div>
+<template id="users-template">
+<details id="user-directory">
+<summary>Ordinary accounts</summary>
+<p>Select an account to inspect its stored roles, or create an ordinary account. Database access depends on its security settings.</p>
+<p id="users-status" role="status"></p>
+<div id="users-tools" hidden>
+<button type="button" id="users-refresh">Refresh names</button>
+<section id="users-snapshot" aria-labelledby="users-role-heading" hidden>
+<h3 id="users-role-heading" tabindex="-1">Stored application roles</h3>
+<dl><dt>Account document</dt><dd><code id="users-account-id"></code></dd>
+<dt>Revision read</dt><dd><code id="users-revision"></code></dd></dl>
+<ul id="users-role-values" aria-label="Stored roles"></ul>
+<p>This snapshot shows the role strings on the local account. Database security settings also determine access.</p>
+</section>
+<ul id="users-names" aria-label="Account document names"></ul>
+<button type="button" id="users-next" hidden>Next names</button>
+<button type="button" id="users-start">New ordinary account</button>
+</div>
+<div id="users-edit" hidden>
+<label>Account name<input id="users-name" maxlength="160" autocomplete="off" spellcheck="false" autocapitalize="none"></label>
+<label>Application roles (optional, comma-separated)<input id="users-roles" maxlength="512" autocomplete="off" spellcheck="false"></label>
+<button type="button" id="users-review">Review account</button>
+</div>
+<div id="users-confirm" hidden>
+<p id="users-target"></p>
+<label>New account password<input id="users-password" type="password" maxlength="1024" autocomplete="new-password"></label>
+<button type="button" id="users-send">Confirm creation</button>
+</div>
+<button type="button" id="users-cancel" hidden>Cancel</button>
+<button type="button" id="users-check" hidden>Check previous creation</button>
+<button type="button" id="users-dismiss" hidden>Acknowledge observation</button>
+</details>
+</template>
+</div>
+</div>
 </div>
 <dialog id="document-editor" aria-labelledby="editor-heading">
 <h2 id="editor-heading"></h2>

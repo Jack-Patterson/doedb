@@ -303,3 +303,28 @@ body.account-covered > main {position:absolute;pointer-events:none}
 #builder-panel button:disabled {opacity:.55}
 #builder-panel .builder-fields button {background:var(--code);color:var(--ink);border:1px solid var(--line)}
 #builder-panel input,#builder-panel select {font-weight:400}
+
+.workspace-content,.workspace-group {min-width:0}
+.workspace-group {scroll-margin-block-start:1rem}
+.workspace-group + .workspace-group:not([hidden]) {margin-top:1.75rem}
+.group-heading {font:500 1.5rem/1.2 Georgia,serif;margin-bottom:.7rem}
+#section-nav:not([hidden]) {align-self:start;background:var(--panel);border:1px solid var(--line);border-radius:.6rem;padding:.7rem}
+#section-nav p {color:var(--muted);font-size:.8rem;font-weight:650;margin:.15rem .55rem .45rem}
+#section-nav button {font:inherit;text-align:start;color:var(--ink);background:transparent;min-height:2.5rem}
+#section-nav button:hover {text-decoration:underline}
+#section-nav button[aria-current] {color:var(--accent);background:var(--tint);font-weight:650;box-shadow:inset 3px 0 var(--accent)}
+@media(min-width:60rem) {
+  .workspace-layout {display:flex;align-items:flex-start;gap:1.15rem}
+  .workspace-content {flex:1}
+  #section-nav:not([hidden]) {position:sticky;top:1rem;flex:0 0 9.5rem}
+  #section-nav button:not([hidden]) {display:block;width:100%}
+}
+@media(max-width:59.99rem) {
+  #section-nav:not([hidden]) {display:flex;flex-wrap:wrap;gap:.2rem;margin-bottom:.75rem;padding:.45rem}
+  #section-nav p {flex-basis:100%;margin:.1rem .4rem}
+  #section-nav button {padding:.35rem .55rem}
+}
+@media(max-width:32rem) {
+  #section-nav:not([hidden]) {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  #section-nav p {grid-column:1 / -1}
+}
