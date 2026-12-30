@@ -108,6 +108,12 @@ li :focus-visible {outline-offset:-3px}
 
 #delete-result {padding:.65rem 1.2rem;background:var(--tint)}
 
+.execution-stats {padding:.75rem .9rem;margin:.6rem 0;background:var(--code);border:1px solid var(--line);border-radius:.35rem}
+.execution-stats h2 {font-size:1rem;margin:0}
+.execution-stats p {margin:.35rem 0;color:var(--muted)}
+.execution-stats dl {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9.5rem),1fr));gap:.6rem 1rem;margin:.75rem 0 .15rem}
+.execution-stats dt {font-size:.85rem;color:var(--muted)}
+.execution-stats dd {margin:0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 #find-results ol {margin:.5rem 0;padding:0;list-style:none}
 #find-results li {margin:.5rem 0;background:var(--code);border:1px solid var(--line);border-radius:.35rem}
 #find-results li a {border-top:0;text-decoration:underline}

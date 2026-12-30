@@ -157,7 +157,8 @@
 <p>Run a Mango query to read matching documents, or explain it to inspect the proposed index plan.</p>
 <p id="partition-query-limit" hidden>For partition results, include a limit from 1 to 50 in the query.</p>
 <label for="query">Mango query JSON</label>
-<textarea id="query" rows="4" autocomplete="off" spellcheck="false" placeholder='{"selector": {}}'></textarea>
+<p id="stats-help">To measure a Find page, include <code>"execution_stats": true</code> in the query.</p>
+<textarea id="query" aria-describedby="stats-help" rows="4" autocomplete="off" spellcheck="false" placeholder='{"selector": {}}'></textarea>
 <button id="plan" type="button">Explain query</button>
 <button id="run-query" type="button">Run query</button>
 <p id="plan-status" aria-live="polite"></p>

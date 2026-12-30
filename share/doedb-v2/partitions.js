@@ -144,7 +144,7 @@ async function loadPartition(caller, verifyRoles) {
       }
     }
     if (caller) {
-      enableExplain();
+      enableExplain(verifyRoles);
       document.getElementById("partition-query-limit").hidden = false;
       enableViews(verifyRoles);
       document.querySelector("#view-scope").textContent = "Discovery reads database design documents. Runs use only partition-local views in the selected partition.";
