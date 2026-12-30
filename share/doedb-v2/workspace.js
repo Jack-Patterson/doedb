@@ -571,10 +571,10 @@ async function load(caller, sessionError, generation, report) {
       inspectDocument(record);
       if (!receipt.hidden) receipt.append(" The current live revision is shown in the inspector.");
       if (caller && !db.startsWith("_") && editableId(doc)) {
-        enableExistingDocument(record, caller);
+        const editHint = enableExistingDocument(record, caller);
         enableDocumentCopy(record, caller, report.roles);
         enableAttachments(record, caller);
-        enableRevisions(record);
+        enableRevisions(record, verifyRoles, {caller, editHint});
       }
     } catch (error) {
       if (!workspaceCurrent(generation) || scopeDenied) return;
