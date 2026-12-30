@@ -526,6 +526,7 @@ async function load(caller, sessionError, generation, report) {
           if (caller) enablePageExport(rows, verifyRoles);
           enableDatabaseDetails();
           if (caller) {
+            enableBulkCreate(caller, verifyRoles);
             enableChanges(report.roles);
             enableSecurity();
             enableMaintenance();

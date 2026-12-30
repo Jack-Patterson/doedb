@@ -28,6 +28,7 @@
 <script defer src="copy-document.js"></script>
 <script defer src="page-export.js"></script>
 <script defer src="documents.js"></script>
+<script defer src="bulk-create.js"></script>
 <script defer src="explorer.js"></script>
 <script defer src="section-nav.js"></script>
 <script defer src="draft-tools.js"></script>
@@ -83,6 +84,23 @@
 <button id="export-download" type="button" disabled>Download selected JSON</button>
 <button id="export-clear" type="button" disabled>Clear selection</button>
 <p id="export-status" role="status"></p>
+</details>
+<details id="bulk-create" hidden>
+<summary>Create a batch of documents</summary>
+<p id="bulk-scope"></p>
+<label for="bulk-input">JSON array of 1–10 documents</label>
+<textarea id="bulk-input" rows="6" spellcheck="false" autocomplete="off" aria-describedby="bulk-help"></textarea>
+<p id="bulk-help">Each document needs a unique, explicit _id. Maximum 256 KiB. Revision, attachment and other reserved fields are unavailable.</p>
+<button id="bulk-review" type="button">Review batch</button>
+<p id="bulk-status" role="status"></p>
+<ol id="bulk-rows" aria-label="Batch document IDs and results"></ol>
+<div id="bulk-decision" hidden>
+<p>One request can create some documents and reject others. An existing live ID causes a conflict. A deleted ID can be reused. Review every ID before submitting.</p>
+<button id="bulk-back" type="button">Back to draft</button>
+<button id="bulk-submit" type="button">Create reviewed documents</button>
+</div>
+<button id="bulk-observe" type="button" hidden>Check reviewed IDs</button>
+<button id="bulk-ack" type="button" hidden>Acknowledge current observations</button>
 </details>
 <button class="document-action" id="new-document" hidden>New document</button>
 </section>

@@ -104,7 +104,7 @@ function enableWorkspaceAccount() {
   document.addEventListener("input", event => {
     if (!event.target.closest("dialog, #ve-panel") && event.target.matches("main textarea, #db-name")) edited.add(event.target);
   });
-  const drafts = () => [...edited].filter(el => el.isConnected).concat(documentDrafts(), viewDrafts());
+  const drafts = () => [...edited].filter(el => el.isConnected && (el.id !== "bulk-input" || el.value !== "")).concat(documentDrafts(), viewDrafts());
 
   function leave(value) {
     if ((held.length || drafts().length || document.querySelector('input[type=file]')?.files?.length) &&
