@@ -12,7 +12,7 @@ The existing /_utils/ entry serves Fauxton. DoeDB pins v1.3.6 in rebar.config.sc
 | Mango selectors, index creation and find | documents/routes-mango.js | Run and explain Mango queries in accessible databases. Inspect native indexes and create a JSON index. Use classic for other index management. |
 | Search index creation, editing and search queries | search | Classic |
 | Database security roles, members and administrators | permissions | Inspect native administrator and member lists and the raw object. Change permissions in classic. |
-| Replication form, jobs and status | replication | Server administrator summary of scheduled jobs and sampled local states. Classic provides individual records, creation and cancellation. |
+| Replication form, jobs and status | replication | Server administrator summary of scheduled jobs and sampled local states. V2 also offers manually paged, privacy-limited individual job snapshots. Creation, cancellation and identifying details are in classic. |
 | Active tasks | activetasks | V2 administrator snapshot of indexing and compaction, counts for replication and other types. Classic offers additional task details. |
 | Single-node and cluster setup | setup | Classic |
 | Membership, per-node configuration and CORS | cluster, config, cors | Classic |
@@ -24,7 +24,7 @@ The existing /_utils/ entry serves Fauxton. DoeDB pins v1.3.6 in rebar.config.sc
 
 1. Account and database permission management. V2 supports database permission inspection. Server administrators can list and create ordinary accounts on supported standalone installations. Editing database security, changing existing roles and changing passwords remain gaps.
 2. Document and query workflows. V2 covers ordinary document CRUD, Mango find/explain, JSON index creation, partition browsing and named views in either scope. V2 compares reported revision bodies and attachment stubs. Use classic for conflict resolution, custom reducers and broader design-document editing.
-3. Server operations. Individual replication jobs, active tasks, view cleanup, cluster setup/configuration and CORS remain classic workflows.
+3. Server operations. Replication management, view cleanup, cluster setup/configuration and CORS remain classic workflows.
 
 ## Database changes
 
@@ -318,7 +318,7 @@ Run `python test/doedb-v2/proxy.py` on a dedicated loopback release with cookie,
 
 On the landing page a named server administrator can expand **Replication status** and choose **Refresh status**. The scheduler count uses GET `/_scheduler/jobs?limit=0`: its total covers responding nodes, and its job page is empty. Running, pending and crashed counts come from the local node’s replicator job gauges. The two reads are separate snapshots. A refresh requests an empty job page, although this native scheduler still collects and sorts jobs on the server to calculate its total. V2 does not poll. An unknown gauge stays unknown, and an empty scheduler does not establish that earlier replications succeeded.
 
-This fork requires native server administration for the scheduler routes. Owning a replication or having database read access does not grant access to them. Scheduler document and job rows contain endpoints and diagnostics and the native list handlers do not implement a safe field projection. V2 therefore requests zero job rows and offers no row paging. Classic remains available for individual jobs. No replication documents, endpoints, histories or credentials are needed for this summary.
+This fork requires native server administration for the scheduler routes. Owning a replication or having database read access does not grant access to them. Scheduler document and job rows contain endpoints and diagnostics and the native list handlers do not implement a safe field projection. The aggregate panel requests zero job rows. Individual replication jobs is a separate opt-in read. Classic remains available for identifying and managing jobs.
 
 Run `python test/doedb-v2/replication.py` against an isolated loopback release with the standard test administrator, ordinary member, disposable `_replicator` database and Chromium environment.
 
@@ -355,3 +355,11 @@ On the database or partition document list, open **Export selected documents**, 
 Bulk deletion remains in classic. In a native one-node probe with both one and two shards, one ordinary-member batch returned HTTP 201 containing a conflict, a validation rejection and two successful revision tombstones. For one successful entry a competing leaf had appeared while the reviewed revision was still the winner. That entry reported success and the other live revision subsequently became the winner. The native bulk precondition names a parent revision and cannot require an unchanged set of live leaves at commit. A separate browser read cannot close that gap.
 
 Run `python test/doedb-v2/page_export.py` against a disposable local test release with the normal browser suite fixture environment. The standalone additional-reader control uses one shard and one replica.
+
+### Individual replication jobs
+
+On the landing page, a verified named server administrator can open **Individual replication jobs** and choose **Read jobs**. This sends one native GET to `/_scheduler/jobs?limit=5&skip=N` per explicit read. No polling, replication document lookup, management request or server setting change occurs. The native handler collects and sorts records from responding nodes before slicing the list. Failed nodes can be absent. Pages are live, and their numbered positions may move between reads. The monitor exposes five records per page and the first 100 positions. An empty scheduler does not establish the outcome of earlier replications.
+
+The native job response can contain private endpoints, job and document IDs, owners, node names, history reasons and opaque sequences. It has no field projection. The administrator's browser receives that response, bounds its decoded body to 256 KiB, and projects only the displayed fields. The UI uses position for identification. It follows the native scheduler's PID/newest-event combinations for Running, Pending and Crashed. Unrecognized combinations display Unknown. It shows native UTC start/latest-event times and reported document read, write and write-failure counters, preserving numeric tokens. Missing counters display Unreported. Invalid, ambiguous or oversized pages produce no partial results. Scope/caller checks and native GET are separate requests. Closing, canceling, hiding the page, leaving it or retiring the workspace clears displayed results. Classic provides full management.
+
+Run `python test/doedb-v2/job_monitor.py` against the standard disposable loopback release, with an empty scheduler, fixture administrator/member sessions and a writable DOE_SCREENSHOTS. It creates and cleans up synthetic replications on that listener.
