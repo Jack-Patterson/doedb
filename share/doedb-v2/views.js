@@ -25,7 +25,7 @@ function enableViews(verifyRoles) {
   panel.hidden = false;
 
   if (partition === null) {
-    const openTarget = enableViewEditor(clearChoices);
+    const openTarget = enableViewEditor(clearChoices, verifyRoles);
     get("edit-selected-view").hidden = false;
     get("edit-selected-view").onclick = () => {
       const choice = choices[picker.selectedIndex];

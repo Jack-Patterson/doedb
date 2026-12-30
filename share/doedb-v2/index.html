@@ -204,7 +204,7 @@
 <div id="view-results"></div>
 <details id="ve-panel" hidden>
 <summary>Manage a named view</summary>
-<p>Changes affect the design document across this database. New designs inherit the database’s partition setting. Use <a href="../">classic</a> for custom reducers, attachments or conflicting designs.</p>
+<p>Changes affect the design document across this database. New designs inherit the database’s partition setting. The server authorizes each change. Use <a href="../">classic</a> for custom reducers, edits to attached designs or conflict management.</p>
 <label for="ve-design">Design name (without _design/)</label><input id="ve-design" maxlength="256" autocomplete="off">
 <label for="ve-name">View name</label><input id="ve-name" maxlength="256" autocomplete="off">
 <button type="button" id="ve-load">Read target</button>
@@ -213,10 +213,15 @@
 <label for="ve-map">JavaScript map function</label><textarea id="ve-map" placeholder="function (doc) { emit(doc._id, 1); }" rows="5" maxlength="16384" spellcheck="false" autocomplete="off"></textarea>
 <label for="ve-reduce">Reduce</label><select id="ve-reduce"><option value="">None</option><option>_count</option><option>_sum</option><option>_stats</option></select>
 <button type="button" id="ve-review">Review change</button>
+<button type="button" id="ve-remove" hidden>Review removal…</button>
 </div>
 <p id="ve-status" role="status"></p>
 <pre id="ve-current" tabindex="0" hidden></pre>
 <button type="button" id="ve-accept" hidden>Use the freshly read version and discard the previous draft</button>
+<section id="ve-removal" aria-label="Saved view removal" hidden>
+<dl id="ve-removal-target"></dl>
+<p>Queries using this named view will stop working. The design document stays in the database, including when its last view is removed.</p>
+</section>
 <div class="ve-buttons">
 <button type="button" id="ve-back" hidden>Back to editing</button>
 <button type="button" id="ve-confirm" hidden>Confirm view change</button>
