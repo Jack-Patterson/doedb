@@ -14,8 +14,10 @@ function enableUserDirectory(caller, initial) {
   const supported = report => report.name === caller && label(caller) && report.roles.every(label) &&
     report.roles.includes("_admin") &&
     (report.authDb === "_users" || report.authDb === undefined) && ["cookie", "default"].includes(report.method);
+  const sameRoles = verifySessionRoles(initial.roles);
   const verify = report => {
-    if (!supported(report)) {
+    sameRoles(report);
+    if (!supported(report) || report.method !== initial.method || report.authDb !== initial.authDb) {
       close();
       throw new Error("Administrator session or authentication database could not be verified.");
     }
@@ -26,7 +28,13 @@ function enableUserDirectory(caller, initial) {
     el("target").textContent = "";
     for (const id of ["edit", "confirm", "cancel"]) el(id).hidden = true;
   }
+  function clearRoles() {
+    el("snapshot").hidden = true;
+    el("account-id").textContent = el("revision").textContent = "";
+    el("role-values").replaceChildren();
+  }
   function clearList() {
+    clearRoles();
     names.replaceChildren();
     next = null;
     el("next").hidden = true;
@@ -126,7 +134,17 @@ function enableUserDirectory(caller, initial) {
     next = rows[size]?.id;
     for (const row of rows.slice(0, size)) {
       const item = document.createElement("li");
-      item.textContent = row.id.slice(prefix.length);
+      const name = row.id.slice(prefix.length);
+      if (window.isSecureContext && validName(name)) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = name;
+        button.setAttribute("aria-label", "Inspect roles for " + name);
+        button.onclick = () => run(signal => inspect(name, signal));
+        item.append(button);
+      } else {
+        item.textContent = name;
+      }
       names.append(item);
     }
     el("next").hidden = !next;
@@ -147,6 +165,7 @@ function enableUserDirectory(caller, initial) {
   el("refresh").onclick = () => run(signal => list(signal, null));
   el("next").onclick = () => run(signal => list(signal, next));
   el("start").onclick = () => run(async signal => {
+    clearRoles();
     await scope(signal);
     if (sessionStorage.getItem(marker) !== null || !window.isSecureContext) return;
     el("tools").hidden = true;
@@ -166,13 +185,56 @@ function enableUserDirectory(caller, initial) {
     return typeof name === "string" && name.length > 0 && name.length <= 160 && name.trim() === name &&
       !/^_|[:\u0000-\u001f\u007f]/u.test(name) && name !== "." && name !== "..";
   }
-  async function available(name, signal) {
+  async function inspect(name, signal) {
+    clearRoles();
+    if (!window.isSecureContext || !validName(name)) return;
+    status.textContent = "Reading stored roles…";
     await scope(signal);
+    await ordinaryName(name, signal);
+    const id = prefix + name;
+    const fields = ["_id", "_rev", "name", "type", "roles"];
+    const {response, value} = await request(root + "_find", signal, {
+      method: "POST", headers: {Accept: "application/json", "Content-Type": "application/json"},
+      body: JSON.stringify({selector: {_id: {$eq: id}}, fields: [...fields, "_conflicts"], conflicts: true, limit: 1})
+    });
+    if (response.status !== 200) throw new Error("Could not read roles (HTTP " + response.status + ").");
+    const docs = parseUnambiguousJson(value)?.docs;
+    if (!Array.isArray(docs) || docs.length > 1) throw new Error("Invalid role projection.");
+    const doc = docs[0];
+    if (docs.length && (!doc || !fields.every(k => Object.hasOwn(doc, k)) ||
+        Object.keys(doc).some(k => !fields.includes(k) && k !== "_conflicts") ||
+        (Object.hasOwn(doc, "_conflicts") && !(Array.isArray(doc._conflicts) && doc._conflicts.length === 0)) ||
+        doc._id !== id || doc.name !== name || doc.type !== "user" ||
+        !nativeRevision(doc._rev) || !/^[1-9][0-9]*-.+/u.test(doc._rev) || doc._rev.length > 160 ||
+        !label(doc._rev) || !Array.isArray(doc.roles) || doc.roles.length > 64 ||
+        !doc.roles.every(r => label(r) && r.length <= 160 && !r.startsWith("_")))) {
+      throw new Error("Unsupported account record. No role summary is available.");
+    }
+    await scope(signal);
+    await ordinaryName(name, signal);
+    if (!docs.length) { status.textContent = "No current account document matched that name."; return; }
+    el("account-id").textContent = id;
+    el("revision").textContent = doc._rev;
+    // Keep native array order and repeated values. Inspection never normalizes stored roles.
+    for (const role of doc.roles.length ? doc.roles : [null]) {
+      const item = document.createElement("li");
+      item.textContent = role === null ? "No stored application roles" : JSON.stringify(role);
+      el("role-values").append(item);
+    }
+    el("snapshot").hidden = false;
+    status.textContent = "Read stored roles for " + name + ".";
+    el("role-heading").focus();
+  }
+  async function ordinaryName(name, signal) {
     // HEAD on a single key distinguishes a configured administrator without
     // transferring that administrator's configuration value.
     const admin = await head("../../_node/_local/_config/admins/" + encodeURIComponent(name), signal);
     if (admin === 200) throw new Error("That name belongs to a configured server administrator.");
     if (admin !== 404) throw new Error("Could not check the configured administrator name.");
+  }
+  async function available(name, signal) {
+    await scope(signal);
+    await ordinaryName(name, signal);
     const existing = await head(documentPath(name), signal);
     if (existing === 200) throw new Error("An account document already exists for that name.");
     if (existing !== 404) throw new Error("Could not check the account name.");

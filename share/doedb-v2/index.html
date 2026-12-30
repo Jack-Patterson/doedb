@@ -93,10 +93,17 @@
 <template id="users-template">
 <details id="user-directory">
 <summary>Ordinary accounts</summary>
-<p>Browse account document names or create an account on this server. Database access depends on its security settings.</p>
+<p>Select an account to inspect its stored roles, or create an ordinary account. Database access depends on its security settings.</p>
 <p id="users-status" role="status"></p>
 <div id="users-tools" hidden>
 <button type="button" id="users-refresh">Refresh names</button>
+<section id="users-snapshot" aria-labelledby="users-role-heading" hidden>
+<h3 id="users-role-heading" tabindex="-1">Stored application roles</h3>
+<dl><dt>Account document</dt><dd><code id="users-account-id"></code></dd>
+<dt>Revision read</dt><dd><code id="users-revision"></code></dd></dl>
+<ul id="users-role-values" aria-label="Stored roles"></ul>
+<p>This snapshot shows the role strings on the local account. Database security settings also determine access.</p>
+</section>
 <ul id="users-names" aria-label="Account document names"></ul>
 <button type="button" id="users-next" hidden>Next names</button>
 <button type="button" id="users-start">New ordinary account</button>
