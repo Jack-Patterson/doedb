@@ -5,7 +5,7 @@ The existing /_utils/ entry serves Fauxton. DoeDB pins v1.3.6 in rebar.config.sc
 | Classic feature | Source under app/addons | V2 coverage |
 | --- | --- | --- |
 | Session login, logout, admin creation and password changes | auth | In-place cookie sign-in, current identity/roles, authentication method and verified cookie sign-out with return to the same workspace URL. |
-| Database directory, paging, jump by name, metadata, create, delete and partitioned databases | databases | Server directory, key-based paging, known-name open, on-demand type and document count, and confirmed ordinary or partitioned database creation. Use classic for deletion and maintenance. |
+| Database directory, paging, jump by name, metadata, create, delete and partitioned databases | databases | Server directory, key-based paging, known-name open, on-demand type and document count, and confirmed ordinary or partitioned database creation. Inspect storage and request database or named design view compaction. Use classic for deletion and view cleanup. |
 | Document lists, global and partition navigation, JSON editor, create, copy, delete, attachment handling and revision browser | documents | Global and named-partition lists, paging, exact JSON/field inspection, create, revision-checked edit and confirmed delete, and revision-scoped attachment inspection, download and changes on ordinary documents |
 | Changes feed and design document metadata | documents/routes-documents.js | Classic |
 | Create, edit and query map/reduce views | documents/routes-index-editor.js | Discover and run existing global or partition-local views. Review and submit a JavaScript map and optional built-in reduce from the database workspace. |
@@ -24,7 +24,17 @@ The existing /_utils/ entry serves Fauxton. DoeDB pins v1.3.6 in rebar.config.sc
 
 1. Account and database permission management. V2 supports database permission inspection. Database security editing, account creation, user/role assignment and password changes remain gaps.
 2. Document and query workflows. V2 covers ordinary document CRUD, Mango find/explain, JSON index creation, partition browsing and named views in either scope. V2 compares reported revision bodies and attachment stubs. Use classic for conflict resolution, custom reducers and broader design-document editing.
-3. Server operations. Replication jobs, active tasks, maintenance, cluster setup/configuration and CORS remain classic workflows.
+3. Server operations. Replication jobs, active tasks, view cleanup, cluster setup/configuration and CORS remain classic workflows.
+
+## Database maintenance
+
+Open **Database maintenance** on the database-wide document list. Select database files or enter a design name, then choose **Refresh storage status**. The panel reads the native database report and, for a design, its `_info` report. File, active and uncompressed byte counts and the running/idle status describe the selected target. Partition workspaces have no maintenance controls.
+
+When the report shows idle, **Review compaction** names the target and **Confirm compaction** sends one native POST. The server checks administrator access. Database compaction can discard old revision bodies. Review and confirmation each require the native decimal-string shard timestamp and, for a design, the view signature. The native fallback `"0"` permits storage inspection only. These values cannot uniquely identify a database incarnation or exclude concurrent changes. The server addresses the current database or design by name.
+
+HTTP 202 with the single native member `{"ok":true}` acknowledges a request. A malformed or ambiguous body leaves the request unconfirmed. The endpoint returns no job ID. A fresh snapshot can show compaction running or idle, but cannot attribute completion to a particular request. An ambiguous response leaves a receipt scoped to the caller, database and browser tab. Refresh and acknowledge the observed status before starting a new review. V2 never automatically repeats the request. The panel uses database-scoped information and does not request server-wide tasks.
+
+Run `python test/doedb-v2/maintenance.py` with the disposable administrator, ordinary member, URL, Chromium and screenshot environment used by the database suite.
 
 ## Database permissions
 

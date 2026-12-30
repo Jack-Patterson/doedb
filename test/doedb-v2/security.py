@@ -46,7 +46,12 @@ def exercise(browser, fixture):
 
     def open_panel(target=workspace):
         page.goto(target)
-        panel.locator(":scope > summary").press("Enter")
+        toggle = panel.locator(":scope > summary")
+        expect(toggle).to_be_visible()
+        toggle.focus()
+        expect(toggle).to_be_focused()
+        toggle.press("Enter")
+        expect(panel).to_have_js_property("open", True)
 
     login(page, member, os.environ["DOE_TEST_PASSWORD"])
     open_panel()

@@ -176,7 +176,11 @@ def exercise(browser, fixture):
     print("Native and V2 database defaults:", defaults)
     assert info["db_name"] == ordinary and not info["props"].get("partitioned") and info["doc_count"] == 0
     message.get_by_role("link", name="Open " + ordinary).click()
-    page.locator("#db-info summary").press("Enter")
+    summary = page.locator("#db-info summary")
+    expect(summary).to_be_visible()
+    summary.focus()
+    expect(summary).to_be_focused()
+    summary.press("Enter")
     expect(page.locator("#db-info")).to_contain_text("Ordinary database · Documents: 0")
     # Withhold an earlier details response, then close and reopen. A fresh
     # response must win even if the older request is released last.
