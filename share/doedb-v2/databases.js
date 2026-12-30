@@ -9,6 +9,7 @@ function enableDatabaseDetails(caller) {
     active = null;
     panel.open = false;
     message.textContent = "";
+    panel.querySelector("form").hidden = true;
   }
   window.addEventListener("pagehide", suspend);
   document.addEventListener("visibilitychange", () => { if (document.hidden) suspend(); });
@@ -32,6 +33,7 @@ function enableDatabaseDetails(caller) {
         return;
       }
       if (info?.db_name !== db) throw new Error();
+      panel.querySelector("form").hidden = info.props?.partitioned !== true;
       const fields = [];
       if (info.props && typeof info.props === "object") {
         fields.push(info.props.partitioned === true ? "Partitioned database" : "Ordinary database");

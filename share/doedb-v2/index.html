@@ -6,6 +6,7 @@
 <title>Databases · DoeDB</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="workspace.css">
+<script defer src="partitions.js"></script>
 <script defer src="security.js"></script>
 <script defer src="databases.js"></script>
 <script defer src="indexes.js"></script>
@@ -43,7 +44,8 @@
 </div>
 <button type="button" id="read-db" hidden>Check current database</button>
 </div>
-<details id="db-info" hidden><summary>Database details</summary><p aria-live="polite"></p></details>
+<details id="db-info" hidden><summary>Database details</summary><p aria-live="polite"></p><form class="partition-picker" hidden><label>Open a partition by ID<input required autocomplete="off" autocapitalize="none" spellcheck="false"></label><button type="submit">Open partition</button></form></details>
+<div id="partition-scope" hidden><strong></strong> · <a>All database documents</a><form class="partition-picker"><label>Open a partition by ID<input required autocomplete="off" autocapitalize="none" spellcheck="false"></label><button type="submit">Open partition</button></form></div>
 <details id="security" hidden>
 <summary>Database permissions</summary>
 <p>Inspect administrator and member lists. Use the classic interface to change database permissions.</p>
@@ -69,6 +71,7 @@
 <details id="explain" hidden>
 <summary>Query documents</summary>
 <p>Run a Mango query to read matching documents, or explain it to inspect the proposed index plan.</p>
+<p id="partition-query-limit" hidden>For partition results, include a limit from 1 to 50 in the query.</p>
 <label for="query">Mango query JSON</label>
 <textarea id="query" rows="4" autocomplete="off" spellcheck="false" placeholder='{"selector": {}}'></textarea>
 <button id="plan" type="button">Explain query</button>
@@ -82,7 +85,7 @@
 </details>
 <details id="views" hidden>
 <summary>Named views</summary>
-<p id="view-scope">V2 runs database-wide views. Discovery also lists views that require a partition. To run one, choose a partition in the <a href="../">classic interface</a>.</p>
+<p id="view-scope">V2 runs database-wide views. Discovery also lists views that require a partition. Open a partition under Database details, or use the <a href="../">classic interface</a>.</p>
 <button id="discover-views" type="button">Discover views</button>
 <button id="next-designs" type="button" hidden>Next design documents</button>
 <div id="view-controls" hidden>
