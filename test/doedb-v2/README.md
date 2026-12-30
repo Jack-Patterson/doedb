@@ -13,7 +13,7 @@ The existing /_utils/ entry serves Fauxton. DoeDB pins v1.3.6 in rebar.config.sc
 | Search index creation, editing and search queries | search | Classic |
 | Database security roles, members and administrators | permissions | Inspect native administrator and member lists and the raw object. Change permissions in classic. |
 | Replication form, jobs and status | replication | Server administrator summary of scheduled jobs and sampled local states. Classic provides individual records, creation and cancellation. |
-| Active task list and task details | activetasks | Classic |
+| Active tasks | activetasks | V2 administrator snapshot of indexing and compaction, counts for replication and other types. Classic offers additional task details. |
 | Single-node and cluster setup | setup | Classic |
 | Membership, per-node configuration and CORS | cluster, config, cors | Classic |
 | Installation checks | verifyinstall | Classic |
@@ -325,3 +325,11 @@ The source must still be current when rechecked. Caller, roles, and current revi
 ## Locate a document
 
 On a database or partition document list, enter a full, case-sensitive document ID and choose **Open exact ID**, or enter its beginning and choose **List by prefix**. Include the partition prefix on a scoped page. Typing sends no request. Prefix pages use the native UTF-8 ID range with at most 30 displayed rows and one lookahead. The current prefix, page cursor and partition appear in the URL and survive opening a result and returning to the list. **Show all documents in this scope** clears the filter. This searches IDs only; use Mango to query document fields. Local documents are outside the native all-documents index.
+
+## Active tasks
+
+On the database landing page a verified named server administrator can open **Active tasks** and choose **Refresh tasks**. Each refresh issues one GET to `/_active_tasks`. Opening the panel never starts polling. The native collector queries visible nodes and the receiving node, and omits failed node replies. An empty snapshot means the responding nodes reported no tasks at the time sampled. It cannot establish job completion.
+
+The endpoint has no native field projection, so the administrator's browser receives the full response. V2 checks its JSON shape, then renders a fixed set of indexing and compaction fields. Physical database shard names can appear. Replication and unknown task types contribute counts only. Progress and change counters come from the snapshot; counters retain their native integer text. PIDs, arbitrary messages, endpoints and raw JSON are excluded. Supported responses contain at most 200 task rows and 256 KiB of decoded UTF-8. Unsupported metadata, oversized responses, denial and canceled reads clear the whole result. Use the classic links for additional details. Canceling discards the client snapshot; native collection may already have run.
+
+Run `python test/doedb-v2/active_tasks.py` on a disposable native fixture using the standard Chromium settings.

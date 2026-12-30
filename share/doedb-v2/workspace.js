@@ -483,6 +483,7 @@ async function load(caller, sessionError, generation, report) {
     if (report.roles.includes("_admin")) {
       enableUserDirectory(caller, report);
       enableReplicationStatus(caller);
+      enableActiveTasks(verifySessionRoles(report.roles));
     }
   }
   if (!catalog && !routableDatabase(db)) {
