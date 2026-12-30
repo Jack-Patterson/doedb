@@ -76,6 +76,20 @@
 <p>Local counts are sampled separately and can lag behind the scheduler.</p>
 </div>
 </details>
+<details id="replication-jobs" hidden>
+<summary>Individual replication jobs</summary>
+<p>Read up to five jobs per page from responding scheduler nodes. The native response can contain private endpoint and job details. This monitor displays only run status, times and counters.</p>
+<div class="job-actions">
+<button type="button" id="jobs-refresh">Read jobs</button>
+<button type="button" id="jobs-cancel" hidden>Cancel read</button>
+<button type="button" id="jobs-first" hidden>First page</button>
+<button type="button" id="jobs-prev" hidden>Previous page</button>
+<button type="button" id="jobs-next" hidden>Next page</button>
+</div>
+<p id="jobs-status" role="status"></p>
+<div id="jobs-results"></div>
+<p>Job numbers are positions in this read and may move between pages or refreshes. The monitor covers the first 100 positions. <a href="../#replication">Identify or manage replications in classic</a>.</p>
+</details>
 <template id="users-template">
 <details id="user-directory">
 <summary>Ordinary accounts</summary>

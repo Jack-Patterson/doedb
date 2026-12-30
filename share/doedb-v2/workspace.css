@@ -210,9 +210,9 @@ body.account-covered > main {position:absolute;pointer-events:none}
 #user-directory input {display:block;width:min(100%,26rem);box-sizing:border-box}
 #user-directory button {margin:.2rem .3rem .2rem 0}
 
-#active-tasks,#replication-status {margin:1rem 0;padding:.75rem 1.1rem;border:1px solid var(--line);border-radius:.6rem;background:var(--panel)}
-#active-tasks summary,#replication-status summary {cursor:pointer;font-weight:650;color:var(--accent)}
-#active-tasks p,#replication-status p {margin:.55rem 0}
+#active-tasks,#replication-status,#replication-jobs {margin:1rem 0;padding:.75rem 1.1rem;border:1px solid var(--line);border-radius:.6rem;background:var(--panel)}
+#active-tasks summary,#replication-status summary,#replication-jobs summary {cursor:pointer;font-weight:650;color:var(--accent)}
+#active-tasks p,#replication-status p,#replication-jobs p {margin:.55rem 0}
 #tasks-results h2 {margin:1rem 0 .25rem;font-size:1rem}
 #tasks-results ul {list-style:none;margin:0;padding:0}
 #tasks-results dl {display:flex;flex-wrap:wrap;gap:.4rem 1.25rem;margin:0;padding:.55rem 0;border-top:1px solid var(--line)}
@@ -275,3 +275,11 @@ body.account-covered > main {position:absolute;pointer-events:none}
 #page-export span {white-space:pre-wrap;font: .84rem/1.45 ui-monospace,monospace}
 #page-export small {display:block;color:var(--muted)}
 #page-export button {margin:.15rem .2rem .15rem 0}
+
+.job-actions {display:flex;flex-wrap:wrap;gap:.45rem}
+#jobs-results {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr));gap:.65rem}
+#jobs-results article {min-width:0;padding:.8rem;background:var(--code);border:1px solid var(--line);border-radius:.45rem}
+#jobs-results h3 {margin:0;font-size:1rem}
+#jobs-results dl {margin:.5rem 0 0;display:grid;grid-template-columns:1fr auto;gap:.15rem .65rem;font-size:.87rem}
+#jobs-results dt {color:var(--muted)}
+#jobs-results dd {margin:0;text-align:right;font-variant-numeric:tabular-nums}
