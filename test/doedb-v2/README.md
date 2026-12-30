@@ -8,7 +8,7 @@ The existing /_utils/ entry serves Fauxton. DoeDB pins v1.3.6 in rebar.config.sc
 | Database directory, paging, jump by name, metadata, create, delete and partitioned databases | databases | Server directory, key-based paging, known-name open, on-demand type and document count, and confirmed ordinary or partitioned database creation. Use classic for deletion and maintenance. |
 | Document lists, global and partition navigation, JSON editor, create, copy, delete, attachment handling and revision browser | documents | Global and named-partition lists, paging, exact JSON/field inspection, create, revision-checked edit and confirmed delete, and revision-scoped attachment inspection, download and changes on ordinary documents |
 | Changes feed and design document metadata | documents/routes-documents.js | Classic |
-| Create, edit and query map/reduce views | documents/routes-index-editor.js | Discover and run existing global or partition-local views. Use classic to create or edit views. |
+| Create, edit and query map/reduce views | documents/routes-index-editor.js | Discover and run existing global or partition-local views. Review and submit a JavaScript map and optional built-in reduce from the database workspace. |
 | Mango selectors, index creation and find | documents/routes-mango.js | Run and explain Mango queries in accessible databases. Inspect native indexes and create a JSON index. Use classic for other index management. |
 | Search index creation, editing and search queries | search | Classic |
 | Database security roles, members and administrators | permissions | Inspect native administrator and member lists and the raw object. Change permissions in classic. |
@@ -23,7 +23,7 @@ The existing /_utils/ entry serves Fauxton. DoeDB pins v1.3.6 in rebar.config.sc
 ## Remaining parity priorities
 
 1. Account and database permission management. V2 supports database permission inspection. Database security editing, account creation, user/role assignment and password changes remain gaps.
-2. Document and query workflows. V2 covers ordinary document CRUD, Mango find/explain, JSON index creation, partition browsing and named views in either scope. V2 compares reported revision bodies and attachment stubs. Conflict resolution and design/view editing remain classic workflows.
+2. Document and query workflows. V2 covers ordinary document CRUD, Mango find/explain, JSON index creation, partition browsing and named views in either scope. V2 compares reported revision bodies and attachment stubs. Use classic for conflict resolution, custom reducers and broader design-document editing.
 3. Server operations. Replication jobs, active tasks, maintenance, cluster setup/configuration and CORS remain classic workflows.
 
 ## Database permissions
@@ -163,6 +163,10 @@ The database-wide workspace also lists partition-local views. Explicit
 partition-local definitions are labeled. A design that omits the setting inherits
 the database default. Choose a partition under Database details to run local views. Server permissions apply
 to discovery and execution.
+
+From the database workspace, choose **Manage selected view**, or open **Manage a named view** and read the exact design and view names. The native PUT creates a new design after a missing read or updates the displayed revision, retaining siblings, metadata, partition options and JSON numeric tokens. New designs inherit the database partition setting. A design change applies across the database, so the management panel is available only outside a partition. A reducer-only change preserves the map’s original line endings. Changing the map text submits the textarea’s LF line endings to the native JavaScript view engine. V2 offers no reduce or the built-ins `_sum`, `_count` and `_stats`. The design limit is 256 KiB and the map limit is 16,384 UTF-16 code units. Use classic for other languages, custom reducers, design attachments, conflicting revisions, duplicate properties, unsupported target shapes and deletion.
+
+Review the destination, revision, scope, map and reduce before confirming. The server checks the actual caller. A stale revision requires a fresh read. An ambiguous response retains the design and view names for this account, database and tab. Read the target, compare the server definition with the draft and explicitly accept it before preparing another write. A missing response during reconciliation cannot rule out an in-flight write. Session checks and the write are separate HTTP requests. The revision refers to the loaded winning document; other conflict leaves may change independently. `python test/doedb-v2/view_editor.py` exercises this workflow on disposable databases.
 
 Run `python test/doedb-v2/views.py` with the same disposable credentials and
 screenshot directory as the Mango suite. Set `DOE_TEST_ADDITIONAL_READER=1`

@@ -49,18 +49,7 @@ function enableRevisions(record) {
   async function readRevision(response) {
     if (response.status !== 200) throw new Error(response.status === 404 ?
       "This document or revision body is unavailable (HTTP 404)." : "Revision read returned HTTP " + response.status + ".");
-    const reader = response.body.getReader(), decoder = new TextDecoder("utf-8", {fatal: true});
-    let count = 0, text = "";
-    while (true) {
-      const {done, value} = await reader.read();
-      if (done) return text + decoder.decode();
-      count += value.byteLength;
-      if (count > 256 * 1024) {
-        await reader.cancel();
-        throw new Error("This response exceeds the 256 KiB inspection limit.");
-      }
-      text += decoder.decode(value, {stream: true});
-    }
+    return boundedJsonText(response);
   }
   async function describe(c) {
     // Only native string metadata is used here. Body comparisons use exact wire text.
