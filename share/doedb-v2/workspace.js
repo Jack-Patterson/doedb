@@ -12,6 +12,7 @@ const detailResults = document.querySelector("#detail-results");
 const title = document.querySelector("h1");
 const catalog = db === null;
 const pageSize = 30;
+const prefix = params.get("prefix");
 
 function route(values) {
   if (partition !== null && values.db === db && ("doc" in values || "from" in values)) values = {...values, partition};
@@ -46,9 +47,9 @@ async function boundedJsonText(response) {
   }
 }
 
-async function read(path, raw = false) {
+async function read(path, raw = false, validate) {
   const {response, value} = await workspaceRequest(new URL("../../" + path, location.href),
-    {headers: {Accept: "application/json"}, signal: workspaceRetired.signal});
+    {headers: {Accept: "application/json"}, signal: workspaceRetired.signal}, undefined, undefined, validate);
   if (!response.ok) throw Object.assign(new Error(), {status: response.status});
   return raw ? value : JSON.parse(value);
 }
@@ -216,11 +217,81 @@ function formatDocument(value, indent = 2) {
   });
 }
 
+// Native _all_docs compares UTF-8 bytes. The next scalar prefix is an
+// exclusive upper bound, including matches beyond the basic multilingual plane.
+function afterPrefix(value) {
+  const chars = Array.from(value);
+  while (chars.length) {
+    const last = chars.pop().codePointAt(0);
+    if (last < 0x10ffff) return chars.join("") + String.fromCodePoint(last === 0xd7ff ? 0xe000 : last + 1);
+  }
+  return null;
+}
+
+function prefixScope() {
+  return prefix === null ? {} : {prefix};
+}
+
+function listBounds(query, start) {
+  if (start !== null) query.set("startkey", JSON.stringify(start));
+  if (prefix === null) return;
+  const end = afterPrefix(prefix);
+  if (end !== null) {
+    query.set("endkey", JSON.stringify(end));
+    query.set("inclusive_end", "false");
+  }
+}
+
+function locateProblem(value) {
+  if (!value.length || /[\u0000-\u001f\u007f\uD800-\uDFFF]/u.test(value)) return "Enter a nonempty ID or prefix without control characters.";
+  if (partition !== null && !inPartition(value)) return "Start with the complete partition prefix " + partition + ":";
+  return "";
+}
+
+function enableLocator() {
+  const locator = document.getElementById("locate-document");
+  const input = document.getElementById("locate-id");
+  workspaceRetired.signal.addEventListener("abort", clearDocumentList, {once: true});
+  locator.hidden = false;
+  input.value = prefix ?? (partition === null ? "" : partition + ":");
+  if (partition !== null) document.getElementById("locate-help").textContent = "Include the partition prefix " + partition + ":";
+  input.oninput = () => input.setCustomValidity("");
+  locator.onsubmit = event => {
+    event.preventDefault();
+    if (!workspaceCurrent() || partitionClosed) return;
+    input.setCustomValidity(locateProblem(input.value));
+    if (!input.reportValidity()) return;
+    const scope = partition === null ? {db} : {db, partition};
+    location.assign(route({...scope, [event.submitter?.value === "prefix" ? "prefix" : "doc"]: input.value}));
+  };
+  if (prefix !== null) {
+    const clear = document.getElementById("clear-prefix");
+    clear.hidden = false;
+    clear.href = route(partition === null ? {db} : {db, partition});
+  }
+}
+
+function clearDocumentList() {
+  const locator = document.getElementById("locate-document");
+  locator.hidden = true;
+  locator.reset();
+  locator.onsubmit = null;
+  const clear = document.getElementById("clear-prefix");
+  clear.hidden = true;
+  clear.removeAttribute("href");
+  if (documentListLink) documentListLink.href = route(partition === null ? {db} : {db, partition});
+  results.replaceChildren();
+}
+
 function list(names) {
+  if (!catalog) {
+    if (prefix !== null && !names.every(name => name.startsWith(prefix))) throw new Error("Unexpected document prefix.");
+    enableLocator();
+  }
   const ul = document.createElement("ul");
   for (const name of names.slice(0, pageSize)) {
     const li = document.createElement("li");
-    const row = link(name, route(catalog ? {db: name} : {db, doc: name, from: names[0]}));
+    const row = link(name, route(catalog ? {db: name} : {db, doc: name, from: names[0], ...prefixScope()}));
     if (!catalog && name === doc) row.setAttribute("aria-current", "page");
     li.append(row);
     ul.append(li);
@@ -229,13 +300,21 @@ function list(names) {
   const current = ul.querySelector("[aria-current]");
   if (current) ul.scrollTop = current.getBoundingClientRect().top - ul.getBoundingClientRect().top - ul.clientHeight / 2;
   if (names.length > pageSize) {
-    const next = {from: names[pageSize]};
+    const next = {from: names[pageSize], ...prefixScope()};
     if (!catalog) next.db = db;
     results.append(link("Next page", route(next)));
   }
-  statusLine.textContent = names.length
-    ? `Showing ${Math.min(pageSize, names.length)} ${catalog ? "database names" : "documents"}.`
-    : cursor ? "No more results." : catalog ? "The server returned no database names." : "This database has no documents.";
+  if (names.length) {
+    statusLine.textContent = `Showing ${Math.min(pageSize, names.length)} ${catalog ? "database names" : "documents"}.`;
+  } else if (prefix !== null) {
+    statusLine.textContent = "No matching documents on this page.";
+  } else if (cursor !== null) {
+    statusLine.textContent = "No more results.";
+  } else if (!catalog && doc !== null) {
+    statusLine.textContent = "No documents at or after the requested ID in this scope.";
+  } else {
+    statusLine.textContent = catalog ? "The server returned no database names." : "This database has no documents.";
+  }
 }
 
 const form = document.querySelector("#open");
@@ -253,7 +332,10 @@ form.addEventListener("submit", event => {
 form.addEventListener("input", event => event.target.setCustomValidity(""));
 const trail = document.querySelector("#trail");
 trail.append(catalog ? "Workspace" : link("Databases", "?"));
-if (!catalog && doc !== null) trail.append(" / ", link("Document list", route({db, ...(partition !== null ? {partition} : {}), ...(cursor !== null ? {from: cursor} : {})})));
+const documentListLink = !catalog && doc !== null
+  ? link("Document list", route({db, ...prefixScope(), ...(partition !== null ? {partition} : {}), ...(cursor !== null ? {from: cursor} : {})}))
+  : null;
+if (documentListLink) trail.append(" / ", documentListLink);
 title.textContent = catalog ? "Databases" : db;
 document.title = (doc ?? title.textContent) + " · DoeDB";
 document.querySelector("#section").textContent = catalog ? "Server directory" : "Documents";
@@ -391,6 +473,11 @@ async function load(caller, sessionError, generation, report) {
     signin.hidden = false;
     return;
   }
+  if (prefix !== null && (catalog || locateProblem(prefix) ||
+      [cursor, doc].some(id => id !== null && !id.startsWith(prefix)))) {
+    statusLine.textContent = "Invalid document prefix or page outside the requested scope.";
+    return;
+  }
   if (catalog && caller && partition === null) {
     enableDatabaseCreation(caller);
     if (report.roles.includes("_admin")) {
@@ -402,14 +489,24 @@ async function load(caller, sessionError, generation, report) {
     statusLine.textContent = "Invalid database name.";
     return;
   }
+  const verifyRoles = report && verifySessionRoles(report.roles);
   if (partition !== null) {
     if (catalog) { statusLine.textContent = "Choose a database before opening a partition."; return; }
-    return loadPartition(caller);
+    return loadPartition(caller, verifyRoles);
   }
   const query = new URLSearchParams({limit: String(pageSize + 1)});
-  const start = cursor ?? doc;
-  if (start !== null) query.set("startkey", JSON.stringify(start));
+  const start = cursor ?? doc ?? prefix;
+  listBounds(query, start);
   const path = encodeURIComponent(db) + "/_all_docs?";
+  let scopeDenied = false;
+  function denied(error) { return error.status === 401 || error.status === 403; }
+  function denySelection(error) {
+    scopeDenied = true;
+    clearDocumentList();
+    document.querySelector("#detail-title").textContent = "JSON inspector";
+    statusLine.textContent = "Document list unavailable for this selection.";
+    showError(error, detailStatus, detailResults);
+  }
   async function loadList() {
     try {
       if (catalog) {
@@ -417,8 +514,8 @@ async function load(caller, sessionError, generation, report) {
         if (!workspaceCurrent(generation)) return;
         list(names);
       } else {
-        const rows = documentRows(await read(path + query, true), pageSize + 1, start);
-        if (!workspaceCurrent(generation)) return;
+        const rows = documentRows(await read(path + query, true, verifyRoles), pageSize + 1, start);
+        if (!workspaceCurrent(generation) || scopeDenied) return;
         list(rows.map(rowId));
         if (doc === null) {
           enableDatabaseDetails();
@@ -428,18 +525,16 @@ async function load(caller, sessionError, generation, report) {
             enableMaintenance();
           }
         }
-        detail.hidden = false;
-        if (caller) {
-          enableExplain();
-          enableViews();
-          enableIndexes();
-          if (!db.startsWith("_")) enableNewDocument(caller);
-        }
+        return true;
       }
     } catch (error) {
-      if (workspaceCurrent(generation)) showError(error, statusLine, results);
+      if (!workspaceCurrent(generation) || scopeDenied) return;
+      if (!catalog && doc !== null && denied(error)) denySelection(error);
+      else showError(error, statusLine, results);
     }
   }
+
+  const listReady = loadList();
 
   async function loadDocument() {
     detail.hidden = false;
@@ -450,14 +545,17 @@ async function load(caller, sessionError, generation, report) {
     const deletedRevision = history.state?.deletedRevision;
     const receipt = document.querySelector("#delete-result");
     if (deletedRevision !== undefined) history.replaceState(null, "");
-    if (caller && deletedRevision?.caller === caller && deletedRevision.db === db && deletedRevision.doc === doc) {
-      receipt.hidden = false;
-      receipt.textContent = "Deleted revision " + deletedRevision.rev + ".";
-    }
     try {
       const selection = new URLSearchParams({key: JSON.stringify(doc), include_docs: "true"});
-      const wire = await read(path + selection, true);
-      if (!workspaceCurrent(generation)) return;
+      const wire = await read(path + selection, true, verifyRoles);
+      // Both requests use the same native read permission. Leave the body and
+      // all action panels unmounted until the companion range has settled.
+      await listReady;
+      if (!workspaceCurrent(generation) || scopeDenied) return;
+      if (caller && deletedRevision?.caller === caller && deletedRevision.db === db && deletedRevision.doc === doc) {
+        receipt.hidden = false;
+        receipt.textContent = "Deleted revision " + deletedRevision.rev + ".";
+      }
       const record = selectedDocument(wire, doc);
       if (!record && !receipt.hidden) {
         detailStatus.textContent = "No current document was returned.";
@@ -473,11 +571,22 @@ async function load(caller, sessionError, generation, report) {
         enableRevisions(record);
       }
     } catch (error) {
-      if (workspaceCurrent(generation)) showError(error, detailStatus, detailResults);
+      if (!workspaceCurrent(generation) || scopeDenied) return;
+      if (denied(error)) return denySelection(error);
+      await listReady;
+      if (workspaceCurrent(generation) && !scopeDenied) showError(error, detailStatus, detailResults);
     }
   }
 
-  await Promise.all([loadList(), !catalog && doc !== null && loadDocument()]);
+  const [listed] = await Promise.all([listReady, !catalog && doc !== null && loadDocument()]);
+  if (!listed || scopeDenied || !workspaceCurrent(generation)) return;
+  detail.hidden = false;
+  if (caller) {
+    enableExplain();
+    enableViews();
+    enableIndexes();
+    if (!db.startsWith("_")) enableNewDocument(caller);
+  }
 }
 
 function showError(error, message, container) {

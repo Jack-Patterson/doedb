@@ -230,3 +230,11 @@ body.account-covered > main {position:absolute;pointer-events:none}
 #copy-doc label {display:block;margin:.45rem 0}
 #copy-doc p {white-space:pre-wrap;margin:.55rem 0}
 #copy-doc button {margin:.2rem .25rem .2rem 0}
+
+#locate-document {margin:.6rem 0;padding:.65rem;border:1px solid var(--line);border-radius:.4rem}
+#locate-document label {display:block;font-weight:600}
+#locate-id {box-sizing:border-box;width:100%;margin:.35rem 0}
+#locate-document button {margin:.2rem .2rem .2rem 0}
+#locate-help {margin:.25rem 0 0;color:var(--muted);font-size:.85rem;overflow-wrap:anywhere}
+#clear-prefix {display:inline-block;margin:.2rem 0 .6rem}
+#clear-prefix[hidden] {display:none}
