@@ -65,8 +65,19 @@ vhosts_test_() ->
         "Virtual Hosts rewrite tests",
         {
             setup,
-            fun test_util:start_couch/0,
-            fun test_util:stop_couch/1,
+            fun() ->
+                Ctx = test_util:start_couch(),
+                Previous = config:get("couch_httpd", "enable_rewrites"),
+                ok = config:set("couch_httpd", "enable_rewrites", "true", false),
+                {Ctx, Previous}
+            end,
+            fun({Ctx, Previous}) ->
+                case Previous of
+                    undefined -> config:delete("couch_httpd", "enable_rewrites", false);
+                    _ -> config:set("couch_httpd", "enable_rewrites", Previous, false)
+                end,
+                test_util:stop_couch(Ctx)
+            end,
             {
                 foreach,
                 fun setup/0,
