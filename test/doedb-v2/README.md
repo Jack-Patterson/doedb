@@ -381,3 +381,14 @@ place. A section groups existing tools; native access checks still apply when
 a tool is used. Run `python test/doedb-v2/navigation.py` against a disposable
 standalone release with the admin/member fixture and the additional-reader
 test configuration. Set `DOE_SCREENSHOTS` to an empty output directory.
+
+**Local JSON draft tools.** Check JSON validates an object in the editable
+document or Mango textarea. Format and Compact preserve number tokens and the
+order and occurrences of keys; equivalent string escapes can change. Successful
+formatting uses the editor's normal input handling. Undo formatting restores
+only the immediately preceding draft while it still matches the formatter's
+output. Edits, closing the panel, visibility loss and workspace retirement
+clear that recovery buffer. The tools bound input and output to 65,536 UTF-16
+code units; formatting also limits the walk to 4,096 values and 48 levels.
+Ordinary Save, Find and Explain keep their existing behavior and server checks.
+Run `python test/doedb-v2/draft_tools.py` on the standalone disposable fixture.
