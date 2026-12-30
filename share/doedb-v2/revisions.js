@@ -53,19 +53,34 @@ function enableRevisions(record) {
   }
   async function describe(c) {
     // Only native string metadata is used here. Body comparisons use exact wire text.
-    const body = JSON.parse(await read("conflicts=true&deleted_conflicts=true&revs_info=true", c));
+    const wire = await read("conflicts=true&deleted_conflicts=true&revs_info=true", c);
+    documentMetadata(parseDocumentPage(wire), doc);
+    const body = JSON.parse(wire);
     if (body._id !== doc || body._rev !== displayed) throw new Error("The winning revision changed. Reload the document.");
     const entries = new Map();
+    function members(key) {
+      const values = body[key];
+      if (values === undefined) return [];
+      if (!Array.isArray(values)) throw new Error("Unexpected native revision metadata.");
+      return values;
+    }
     function add(rev, label, missing = false) {
-      if (typeof rev !== "string" || !rev.length) throw new Error("Unexpected native revision metadata.");
-      if (!entries.has(rev)) entries.set(rev, {label, missing});
+      if (!nativeRevision(rev) || entries.has(rev)) throw new Error("Unexpected native revision metadata.");
+      entries.set(rev, {label, missing});
     }
     add(body._rev, "Winner");
-    for (const rev of body._conflicts ?? []) add(rev, "Live conflict");
-    for (const rev of body._deleted_conflicts ?? []) add(rev, "Deleted leaf");
-    for (const item of body._revs_info ?? []) {
-      if (!["available", "missing", "deleted"].includes(item.status)) throw new Error("Unrecognized history status.");
-      add(item.rev, "Winner history · " + item.status, item.status === "missing");
+    for (const rev of members("_conflicts")) add(rev, "Live conflict");
+    for (const rev of members("_deleted_conflicts")) add(rev, "Deleted leaf");
+    const history = members("_revs_info");
+    if (!history.length) throw new Error("Missing winner history.");
+    let generation = revisionPosition(displayed);
+    for (const [index, item] of history.entries()) {
+      if (!item || !["available", "missing", "deleted"].includes(item.status)) throw new Error("Unrecognized history status.");
+      if (!nativeRevision(item.rev) || revisionPosition(item.rev) !== generation) throw new Error("Inconsistent history generation.");
+      generation--;
+      if (index === 0) {
+        if (item.rev !== displayed || item.status !== "available") throw new Error("Inconsistent winner history.");
+      } else add(item.rev, "Winner history · " + item.status, item.status === "missing");
     }
     return entries;
   }
@@ -144,7 +159,7 @@ function enableRevisions(record) {
       if (!current(c)) return;
       const parsed = raw.map(parseDocumentPage);
       for (const [i, obj] of parsed.entries()) {
-        if (firstMember(obj, "_id") !== "s" + doc || firstMember(obj, "_rev") !== "s" + ids[i])
+        if (documentMetadata(obj, doc)._rev !== "s" + ids[i])
           throw new Error("The server returned a different document or revision.");
       }
       await verifyHistory(c);

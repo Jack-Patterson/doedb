@@ -267,7 +267,7 @@ function openDocumentEditor(caller, record, hint) {
       const {response, value: answer} = await workspaceRequest(url, {
         method: deleting ? "DELETE" : "PUT", credentials: "same-origin", mode: "same-origin",
         cache: "no-store", redirect: "error", signal: controller.signal, headers: {Accept: "application/json", "Content-Type": "application/json"}, body
-      }, response => response.json().catch(() => null), () => { documentAction.sent = true; });
+      }, response => response.text().then(parseUnambiguousJson).catch(() => null), () => { documentAction.sent = true; });
       if (!workspaceCurrent(generation)) return;
       if (editing && [404, 409].includes(response.status)) {
         requireReview(id, "This revision is no longer current. Your draft stays here while you review the latest document.");
@@ -280,8 +280,7 @@ function openDocumentEditor(caller, record, hint) {
           hint.invalidate("denied");
         } else message.textContent = denied;
       } else if ([200, 201].includes(response.status)) {
-        const result = answer;
-        if (result.ok !== true || result.id !== id || typeof result.rev !== "string") throw new Error();
+        verifyRevisionAck(answer, id, revision, response.headers.get("ETag"));
         dialog.close();
         window.removeEventListener("beforeunload", warnBeforeLeaving);
         if (deleting) {

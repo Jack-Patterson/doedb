@@ -171,7 +171,7 @@ def check_gateway_responses(context, fixture):
     commits = []
     requests = []
     page.on("request", lambda r: requests.append(r.method) if r.method in ("PUT", "DELETE") else None)
-    for generation, status in enumerate([502, 500, 503, 408, 504], start=1):
+    for generation, status in enumerate([502, 500, 503, 408, 201, 201, 201, 201, 201, 504], start=1):
         creating = generation == 1
         deleting = status == 504
         page.locator("#new-document" if creating else "#edit-document").click()
@@ -185,7 +185,17 @@ def check_gateway_responses(context, fixture):
             result = route.fetch(max_retries=0, max_redirects=0)
             assert result.status == (200 if deleting else 201)
             commits.append(result.json()["rev"])
-            route.fulfill(status=status, content_type="text/plain", body="Synthetic response")
+            if generation == 5:
+                ack = result.text().strip()
+                route.fulfill(status=status, content_type="application/json", body='{"ok":false,' + ack[1:])
+            elif status == 201:
+                wrong = {6: "", 7: commits[-2], 8: "8-wrong", 9: "2-other"}[generation]
+                headers = result.headers
+                if generation in (7, 9):
+                    headers["etag"] = '"' + wrong + '"'
+                route.fulfill(response=result, headers=headers, json={**result.json(), "rev": wrong})
+            else:
+                route.fulfill(status=status, content_type="text/plain", body="Synthetic response")
 
         page.route(endpoint + "*", replace_ack)
         if deleting:

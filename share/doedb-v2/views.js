@@ -58,37 +58,58 @@ function enableViews() {
       mode.add(new Option("Reduce by key", "group"));
     }
   }
-  function discovered(wire) {
-    const {rows} = JSON.parse(wire);
-    if (!Array.isArray(rows)) throw new Error();
-    for (const {id, doc: design} of rows.slice(0, designLimit)) {
-      if (!id.startsWith("_design/") || design?.language === "query") continue;
-      if (partition !== null && design.options?.partitioned === false) continue;
+  function discovered(wire, start) {
+    const rows = documentRows(wire, designLimit + 1, start);
+    for (const [index, row] of rows.entries()) {
+      const id = rowId(row);
+      if (!id.startsWith("_design/")) throw new Error();
+      liveRowDocument(row, id);
+      if (index === designLimit) break;
+      const design = protocolFields(row.doc, key => ["language", "options", "views"].includes(key));
+      if (design.language === "squery") continue;
+      const options = design.options && protocolFields(design.options, key => key === "partitioned");
+      if (partition !== null && options?.partitioned === false) continue;
       const name = id.slice("_design/".length);
       if (!routableDatabase(name)) continue;
-      for (const [view, definition] of Object.entries(design?.views ?? {})) {
-        if (view === "lib" || !routableDatabase(view) || typeof definition?.map !== "string") continue;
+      for (const [view, definition] of Object.entries(design.views ? protocolFields(design.views) : {})) {
+        if (view === "lib" || !routableDatabase(view)) continue;
+        if (!definition || typeof definition !== "object" || Array.isArray(definition)) continue;
+        const fields = protocolFields(definition, key => key === "map" || key === "reduce");
+        if (typeof fields.map !== "string" || !fields.map.startsWith("s")) continue;
         // An omitted option inherits the database setting.
-        const suffix = design.options?.partitioned === true ? " (partition required)" : "";
+        const suffix = options?.partitioned === true ? " (partition required)" : "";
         picker.add(new Option(id + " · " + view + suffix, String(choices.length)));
-        choices.push({name, view, reduce: typeof definition.reduce === "string"});
+        choices.push({name, view, reduce: typeof fields.reduce === "string" && fields.reduce.startsWith("s")});
       }
     }
-    nextId = rows[designLimit]?.id;
+    nextId = rows[designLimit] ? rowId(rows[designLimit]) : null;
     more.hidden = !nextId;
     controls.hidden = choices.length === 0;
     selectView();
     status.textContent = choices.length ? choices.length + (choices.length === 1 ? " named view" : " named views") + " on this page." : "No named views on this page.";
     if (nextId) status.textContent += " More design documents are available.";
   }
-  function renderRows(wire) {
-    const rows = firstMember(parseDocumentPage(wire), "rows");
-    if (!Array.isArray(rows)) throw new Error();
+  function renderRows(wire, reduce) {
+    const rows = responseRows(wire);
+    if (rows.length > rowLimit) throw new Error();
+    let errors = 0;
     const list = document.createElement("ol");
     for (const row of rows) {
       const item = document.createElement("li");
-      const id = firstMember(row, "id");
-      if (typeof id === "string" && id.startsWith("s")) item.append(link(id.slice(1), route({db, doc: id.slice(1)})));
+      const fields = protocolFields(row);
+      if (fields.key === undefined) throw new Error();
+      if (fields.error !== undefined) {
+        if (fields.value !== undefined || fields.id !== undefined || typeof fields.error !== "string" ||
+            !fields.error.startsWith("s") || fields.error.length < 2) throw new Error();
+        errors++;
+      } else {
+        if (fields.value === undefined || (reduce && fields.id !== undefined)) throw new Error();
+        if (!reduce) {
+          const id = rowId(fields);
+          if (partition !== null && !inPartition(id)) throw new Error();
+          item.append(link(id, route({db, doc: id})));
+        }
+      }
       const pre = document.createElement("pre");
       pre.tabIndex = 0;
       pre.textContent = formatDocument(row);
@@ -104,6 +125,7 @@ function enableViews() {
     raw.append(summary, pre);
     output.append(list, raw);
     status.textContent = rows.length + (rows.length === 1 ? " row returned." : " rows returned.");
+    if (errors) status.textContent += " Server-reported row errors: " + errors + ".";
     if (rows.length === rowLimit) status.textContent += " Display limit reached. More rows may match. Enter an exact key to narrow the result.";
   }
   async function loadView(path, params, discover) {
@@ -124,10 +146,13 @@ function enableViews() {
         status.textContent = "This session cannot " + (discover ? "discover" : "run") + " views here (HTTP " + response.status + ").";
       } else if (!response.ok) {
         showQueryError(status, output, response.status, wire);
-      } else if (discover) discovered(wire);
-      else renderRows(wire);
+      } else if (discover) discovered(wire, params.has("startkey") ? JSON.parse(params.get("startkey")) : null);
+      else renderRows(wire, params.get("reduce") === "true");
     } catch {
-      if (pending === controller) status.textContent = "Could not read the view response. Try again.";
+      if (pending === controller) {
+        if (discover) clearChoices();
+        status.textContent = "Could not read the view response. Try again.";
+      }
     } finally {
       if (pending === controller) {
         pending = null;

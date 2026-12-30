@@ -143,6 +143,29 @@ def exercise(browser, f):
         assert f.get(lines_url).json()["views"][v] == {"map": edited, "reduce": "_sum"}
         assert puts[count:] == [lines_url, lines_url]
 
+    for wrong in ["same", "generation"]:
+        before = f.get(lines_url).json()["_rev"]
+        count = len(puts)
+        read("line-endings", "crlf")
+        code = normalized + " //" + wrong
+        review(code)
+        def wrong_ack(route):
+            result = route.fetch(max_redirects=0)
+            assert result.status == 201
+            rev = before if wrong == "same" else "1-other"
+            route.fulfill(response=result, headers={**result.headers, "etag": '"' + rev + '"'},
+                          json={**result.json(), "rev": rev})
+        page.route(lines_url, wrong_ack, times=1)
+        assert send(lines_url) == 201
+        expect(status).to_contain_text("Outcome unconfirmed")
+        enter()
+        expect(get("load")).to_have_text("Read current definition")
+        get("load").click()
+        expect(get("current")).to_contain_text(code)
+        get("accept").click()
+        get("reset").click()
+        assert puts[count:] == [lines_url] and f.get(lines_url).json()["_rev"] != before
+
     # A held, committed acknowledgement arrives with a different signed-in caller.
     changed = "added-view"
     read(design, changed)

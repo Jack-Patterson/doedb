@@ -66,9 +66,12 @@ function enableIndexes() {
         inventoryStatus.textContent = "Could not read indexes. " + errorText(response.status, wire);
         return;
       }
-      const rows = firstMember(parseDocumentPage(wire), "indexes");
+      const {indexes: rows} = protocolFields(parseDocumentPage(wire));
       const labels = JSON.parse(wire).indexes;
-      const items = rows.map((row, i) => detail(indexLabel(labels[i]) || "Index metadata", formatDocument(row)));
+      const items = rows.map((row, i) => {
+        protocolFields(row);
+        return detail(indexLabel(labels[i]) || "Index metadata", formatDocument(row));
+      });
       list.replaceChildren(...items, detail("Raw inventory response", wire));
       fresh = true;
       inventoryStatus.textContent = rows.length + (rows.length === 1 ? " index." : " indexes.");
@@ -144,7 +147,7 @@ function enableIndexes() {
       if (active !== controller) return;
       received = errorText(response.status, wire);
       if (response.status === 200) {
-        const ack = JSON.parse(wire);
+        const ack = parseUnambiguousJson(wire);
         if (!["created", "exists"].includes(ack.result) || typeof ack.id !== "string" || typeof ack.name !== "string") throw new Error();
         message.textContent = "Mango reported “" + ack.result + "” — " + ack.id + " · " + ack.name;
       } else if ([400, 401, 403, 404, 405, 409, 413, 415, 422].includes(response.status)) {

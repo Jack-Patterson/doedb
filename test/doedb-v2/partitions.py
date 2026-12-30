@@ -51,6 +51,24 @@ def exercise(page, f):
         assert page.request.post(base + "/_session", data={"name": who, "password": os.environ[key]}).ok
 
     login(member)
+    ordered = ["order:" + chr(c) for c in (0xE000, 0x10000)]
+    assert all(v["ok"] for v in f.post(api + "/_bulk_docs", data={"docs": [{"_id": i} for i in ordered]}).json())
+    for scope in [{}, {"partition": "order"}]:
+        address = api + ("/_partition/order" if scope else "") + "/_all_docs"
+        assert [r["id"] for r in f.get(address, params={"startkey": json.dumps(ordered[0]), "limit": 2}).json()["rows"]] == ordered
+        start = entry(**scope, **{"from": ordered[0]})
+        page.goto(start)
+        expect(page.locator("#results li").first).to_have_text(ordered[0])
+        expect(page.locator("#results li").nth(1)).to_have_text(ordered[1])
+        def row(i):
+            return {"id": i, "key": i, "value": {"rev": "1-old"}}
+        cases = [[row("order:a")], [row(ordered[1]), row(ordered[0])], [row(ordered[0])] * 2]
+        cases += [[{**row(ordered[0]), "value": v}] for v in [{}, {"rev": "bad"}, {"rev": "1-old", "deleted": True}]]
+        for bad in cases:
+            page.route(address + "?*", lambda r: r.fulfill(json={"rows": bad}), times=1)
+            page.reload()
+            expect(page.locator("#status")).to_contain_text("Could not read" if scope else "could not complete")
+            expect(page.locator("#results li")).to_have_count(0)
     page.goto(entry())
     page.locator("#db-info summary").press("Enter")
     selector = page.locator("#db-info").get_by_label("Open a partition by ID")
@@ -95,6 +113,10 @@ def exercise(page, f):
     assert all(parse_qs(urlsplit(x.get_attribute("href")).query)["partition"] == [part] for x in matches.all())
     sent = [body for method, url, body in requests if method == "POST" and url == root + "/_find"]
     assert sent[0] == query and "9007199254740993" in sent[1] and json.loads(sent[1])["bookmark"]
+    page.route(root + "/_find", lambda r: r.fulfill(json={"docs": [{"_id": second + ":projection"}]}), times=1)
+    page.locator("#run-query").click()
+    expect(page.locator("#find-results pre")).to_contain_text(second + ":projection")
+    expect(matches).to_have_count(0)
     page.locator("#plan").click()
     expect(page.locator("#plan-results")).to_contain_text(part)
 
